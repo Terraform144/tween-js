@@ -1453,3 +1453,45 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
 }
 #stage-wrap.minimized #stage-placeholder { display: flex; }
 #stage-wrap.minimized #stage-container { visibility: hidden; }
+
+/* --- Boîte « Scène courante » (accordéon par calques) dans les panneaux --- */
+.scene-tree {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.scene-tree-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.st-layer {
+  margin: 2px 0;
+}
+.st-layer summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  padding: 3px 4px;
+  border-radius: 4px;
+  user-select: none;
+}
+.st-layer summary:hover { background: var(--bg-2); }
+.st-layer summary.active { color: var(--accent); }
+.st-el {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 2px 4px 2px 18px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-el:hover { background: var(--bg-2); color: var(--text); }
+.st-el.selected { background: var(--accent-dim); color: var(--text); }
+.st-el.empty { font-style: italic; cursor: default; }
+.st-el.empty:hover { background: none; color: var(--text-dim); }

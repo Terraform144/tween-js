@@ -7,6 +7,7 @@ import { simplifyShape } from '../util/simplify.js';
 import { notify } from '../state.js';
 import { createPanel } from './Panel.js';
 import { attachColorPalette } from './colorPalette.js';
+import { renderSceneTree } from './SceneTree.js';
 
 // Lie un <label> à son champ via un id/name unique : sans cette association
 // (attribut for), DevTools signale « form field without id or name » et
@@ -713,5 +714,9 @@ export function mountPropertiesPanel(container, state) {
   }
 
   render();
-  return { update: render };
+  function update() {
+    render();
+    renderSceneTree(body, state);
+  }
+  return { update };
 }

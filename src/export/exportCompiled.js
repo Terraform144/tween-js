@@ -116,6 +116,13 @@ export async function buildCompiledHTML(doc) {
       .join('');
   }
 
+  // Blocs de registres : pas de virgule orpheline quand un registre est vide
+  // (sinon `[,]` -> SyntaxError qui plante tout le <script> et bloque tweenjsStart).
+  const regBlock = (entries) => (entries.length ? '\n' + entries.join(',\n') + ',\n' : '');
+  const scriptsBlock = regBlock(docFns);
+  const framesBlock = regBlock(frameEntries);
+  const childBlock = regBlock(childEntries);
+
   const title = (doc.name || 'Animation').replace(/[<>]/g, '');
   return `<!doctype html>
 <html lang="fr">
@@ -137,19 +144,13 @@ ${runtimeForClassicScript()}</script>
 <script>
 ${playerSource}</script>
 <script>
-window.__tjsScripts = [
-${docFns.join(',\n')},
-];
+window.__tjsScripts = [${scriptsBlock}];
 </script>
 <script>
-window.__tjsFrames = {
-${frameEntries.join(',\n')},
-};
+window.__tjsFrames = {${framesBlock}};
 </script>
 <script>
-window.__tjsChild = {
-${childEntries.join(',\n')},
-};
+window.__tjsChild = {${childBlock}};
 </script>
 <script>tweenjsStart();</script>
 </body>

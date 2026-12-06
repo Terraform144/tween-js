@@ -13,6 +13,7 @@ import {
   supportsLinkedFiles, linkFile, readLinkedFile, requestLinkedPermission,
 } from './externalScripts.js';
 import { makeCompletionSources } from './completions.js';
+import { renderSceneTree } from './SceneTree.js';
 
 // Les sources d'autocomplétion (API Scene/Game racine ou scopée au clip,
 // createjs.*, noms d'instances et leurs propriétés) vivent dans completions.js
@@ -126,7 +127,8 @@ export function mountScriptsPanel(container, state, { runtime }) {
   consoleEl.className = 'script-console';
   consoleEl.textContent = '— console —';
 
-  body.append(tabs, symbolRow, externalRow, frameRow, editorHost, consoleEl);
+  const treeHost = document.createElement('div');
+  body.append(tabs, symbolRow, externalRow, frameRow, editorHost, consoleEl, treeHost);
 
   let activeId = null;
   let frameTarget = null; // { layerId, frameIndex } | null — non-null = édition d'un script d'image plutôt que d'un script nommé
@@ -531,6 +533,8 @@ export function mountScriptsPanel(container, state, { runtime }) {
     if (editor.state.doc.toString() !== code) {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: code } });
     }
+    treeHost.innerHTML = '';
+    renderSceneTree(treeHost, state);
   }
 
   update();

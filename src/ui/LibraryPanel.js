@@ -7,6 +7,7 @@ import { promptText } from '../util/promptText.js';
 import { downloadSymbolAsGameObject } from '../export/exportSymbol.js';
 import { createPanel } from './Panel.js';
 import { ICONS } from './icons.js';
+import { renderSceneTree } from './SceneTree.js';
 
 export function mountLibraryPanel(container, state, { addInstanceAt }) {
   const newSymbolBtn = document.createElement('button');
@@ -163,6 +164,7 @@ export function mountLibraryPanel(container, state, { addInstanceAt }) {
 
   function update() {
     renderList();
+    renderSceneTree(list, state);
   }
 
   update();
