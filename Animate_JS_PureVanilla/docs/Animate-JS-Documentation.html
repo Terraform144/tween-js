@@ -32,6 +32,9 @@
   .toc { page-break-after: always; }
   .toc h1 { font-size: 20pt; color: #cb4b16; border-bottom: 2.5px solid #cb4b16; padding-bottom: 2mm; }
   .toc ol { font-size: 12pt; line-height: 2; }
+  .toc a { color: inherit; text-decoration: none; }
+  .toc a:hover { text-decoration: underline; color: #268bd2; }
+
   .ex-num { color: #cb4b16; font-weight: 700; }
   .mono { font-family: Consolas, monospace; font-size: 9pt; }
   .kbd { font-family: Consolas, monospace; background: #e8eef4; border: 1px solid #c9d2dd; border-bottom-width: 2px; border-radius: 3px; padding: 0 2.5px; font-size: 9pt; }
@@ -48,24 +51,24 @@
 <div class="toc">
   <h1>Sommaire</h1>
   <ol>
-    <li>Bien démarrer</li>
-    <li>Tour de l'interface</li>
-    <li>Les scripts : le contrat</li>
-    <li>Exploiter CreateJS dans les scripts</li>
-    <li>Événements et interactions</li>
-    <li>Recettes prêtes à tester</li>
-    <li>Exporter : JSON, HTML, compilé</li>
-    <li>Utiliser un MovieClip dans votre propre jeu</li>
-    <li>Coder avec TweenJS : script de MovieClip et éditeur de code externe</li>
-    <li>Simplification de forme (Ramer-Douglas-Peucker)</li>
-    <li>Nouveautés du 29/10/2026</li>
-    <li>Nouveautés du 31/10 au 18/11/2026</li>
-    <li>Dépannage</li>
-    <li>Annexes : raccourcis et limites connues</li>
+    <li><a href="#chap1">Bien démarrer</a></li>
+    <li><a href="#chap2">Tour de l'interface</a></li>
+    <li><a href="#chap3">Les scripts : le contrat</a></li>
+    <li><a href="#chap4">Exploiter CreateJS dans les scripts</a></li>
+    <li><a href="#chap5">Événements et interactions</a></li>
+    <li><a href="#chap6">Recettes prêtes à tester</a></li>
+    <li><a href="#chap7">Exporter : JSON, HTML, compilé</a></li>
+    <li><a href="#chap8">Utiliser un MovieClip dans votre propre jeu</a></li>
+    <li><a href="#chap9">Coder avec TweenJS : script de MovieClip et éditeur de code externe</a></li>
+    <li><a href="#chap10">Simplification de forme (Ramer-Douglas-Peucker)</a></li>
+    <li><a href="#chap11">Nouveautés du 29/10/2026</a></li>
+    <li><a href="#chap14">Nouveautés du 31/10 au 18/11/2026</a></li>
+    <li><a href="#chap12">Dépannage</a></li>
+    <li><a href="#chap13">Annexes : raccourcis et limites connues</a></li>
   </ol>
 </div>
 
-<h1 class="chap">1. Bien démarrer</h1>
+<h1 class="chap" id="chap1">1. Bien démarrer</h1>
 <p><b>Animate JS</b> (projet TweenJS) est un éditeur d'animation vectorielle image par image, inspiré d'Adobe Animate/Flash : calques, images clés, interpolation de mouvement, morphing de courbes, symboles, ossature avec IK — le tout en JavaScript vanilla (Konva.js pour le rendu Canvas, Vite pour le build), sans framework.</p>
 <h2>1.1 Lancer l'application</h2>
 <pre><code>npm install        <span style="color:#8a93a3">« une seule fois »</span>
@@ -87,7 +90,7 @@ npm run dev        <span style="color:#8a93a3">« ouvre http://localhost:5173 »
 </ol>
 <div class="box"><b>Tout repose sur trois idées.</b> (1) Un document = des calques d'images clés contenant des éléments (formes, instances de symboles, images, texte). (2) Entre deux images clés avec <i>tween</i>, tout s'interpole. (3) Les scripts pilotent le document pendant la lecture.</div>
 
-<h1 class="chap">2. Tour de l'interface</h1>
+<h1 class="chap" id="chap2">2. Tour de l'interface</h1>
 <h2>2.1 Barre de menus</h2>
 <table>
   <tr><th>Menu</th><th>Entrées</th></tr>
@@ -133,7 +136,7 @@ npm run dev        <span style="color:#8a93a3">« ouvre http://localhost:5173 »
 <h2>2.6 Panneau Scripts</h2>
 <p>Éditeur CodeMirror avec plusieurs scripts nommés par onglets, boutons <b>Exécuter</b> (<span class="kbd">Ctrl+Entrée</span>) et Arrêter, et une console de sortie. Le bouton « image » cible le script d'une image précise de la timeline. Le script propre à chaque <b>MovieClip</b> et le workflow d'édition dans VS Code (fichiers <code>.js</code> externes, lien vivant) sont détaillés au <b>chapitre 9</b>.</p>
 
-<h1 class="chap">3. Les scripts : le contrat</h1>
+<h1 class="chap" id="chap3">3. Les scripts : le contrat</h1>
 <h2>3.1 Qui voit quoi</h2>
 <p>Un script est compilé et exécuté avec <b>cinq paramètres</b> — c'est tout ce qu'il voit :</p>
 <pre><code>Scene  Game  console  named  createjs</code></pre>
@@ -168,7 +171,7 @@ Scene.log("But typeof:", typeof But);
 Scene.log("playing:", Scene.playing);</code></pre>
 <p>Quand quelque chose ne réagit pas, ces quatre lignes éliminent 90 % des causes : bibliothèque absente, instance invisible à cette image, nom mal orthographié, lecture arrêtée.</p>
 
-<h1 class="chap">4. Exploiter CreateJS dans les scripts</h1>
+<h1 class="chap" id="chap4">4. Exploiter CreateJS dans les scripts</h1>
 <p>La bibliothèque <b>CreateJS</b> complète est disponible sous la variable <code>createjs</code> — copie locale (dossier <code>libs/createjs</code>, licence MIT), aucune connexion requise.</p>
 <h2>4.1 TweenJS : les interpolations programmées</h2>
 <pre><code>createjs.Tween.get(cible)              <span style="color:#8a93a3">// cible : un élément nommé, ou tout objet</span>
@@ -196,7 +199,7 @@ createjs.Tween.get(Balle)
   .to({ x: 400 }, 800, createjs.Ease.quadIn)
   .to({ x: 0 }, 1200, createjs.Ease.bounceOut);</code></pre>
 
-<h1 class="chap">5. Événements et interactions</h1>
+<h1 class="chap" id="chap5">5. Événements et interactions</h1>
 <h2>5.1 Sur une instance nommée (sémantique EaselJS)</h2>
 <pre><code>But.on("click", function (ev) {
   Scene.log("clic en", ev.stageX, ev.stageY, "sur", ev.target.name);
@@ -226,7 +229,7 @@ Scene.onClick("But", function (x, y, el) { ... }); <span style="color:#8a93a3">/
 But.on("click", function () { Scene.gotoAndStop("Start"); });</code></pre>
 <p>Les labels se posent dans la timeline (champ Étiquette). Un label introuvable produit un avertissement console et aucun déplacement. Dans un script posé <i>à l'intérieur</i> d'un MovieClip, les labels résolus sont ceux du symbole.</p>
 
-<h1 class="chap">6. Recettes prêtes à tester</h1>
+<h1 class="chap" id="chap6">6. Recettes prêtes à tester</h1>
 <p class="goal">Pour chaque recette : nomme une instance comme indiqué (champ « Nom d'instance » des Propriétés), colle le code dans le panneau Scripts, <b>Exécute</b>, et mets la lecture.</p>
 
 <h2><span class="ex-num">Recette 1</span> — Diagnostic universel</h2>
@@ -297,7 +300,7 @@ B2.on("click", function () { Scene.gotoAndStop("Score"); });
 B3.on("click", function () { Scene.gotoAndStop("Options"); });</code></pre>
 <p><b>Résultat :</b> chaque bouton saute à sa section. Un bouton « Retour » posé sur chaque section peut être la même instance nommée <code>Retour</code> pointant vers <code>"Menu"</code>.</p>
 
-<h1 class="chap">7. Exporter : JSON, HTML, compilé</h1>
+<h1 class="chap" id="chap7">7. Exporter : JSON, HTML, compilé</h1>
 <table>
   <tr><th>Format</th><th>Contenu</th><th>Quand l'utiliser</th></tr>
   <tr><td><b>Enregistrer JSON</b> / Ouvrir…</td><td>Le projet complet</td><td>Sauvegarde, reprise de travail</td></tr>
@@ -309,7 +312,7 @@ B3.on("click", function () { Scene.gotoAndStop("Options"); });</code></pre>
 <div class="box"><b>L'export PNG capture l'animation « pure ».</b> Chaque image est rendue exactement comme pendant la lecture : tweens, morphing, caméra de scène interpolée, et les MovieClips imbriqués avancent d'une frame à chaque image de la séquence. Les scripts, en revanche, ne sont pas exécutés — un script qui déplace des objets à l'exécution n'apparaîtra pas dans les images. Le fond de la scène (<code>backgroundColor</code>) est inclus dans chaque PNG.</div>
 <div class="box"><b>Parité.</b> Les deux exports HTML se comportent comme l'éditeur : mêmes événements (clics en lecture), mêmes labels, même <code>Scene.onClick</code>. L'export classique exécute vos scripts dynamiquement (comme l'éditeur) ; le compilé les a transformés en fonctions réelles — ouvrez-le dans un éditeur de texte, votre code y est lisible.</div>
 
-<h1 class="chap">8. Utiliser un MovieClip dans votre propre jeu</h1>
+<h1 class="chap" id="chap8">8. Utiliser un MovieClip dans votre propre jeu</h1>
 <p>C'est la sortie pensée pour les développeurs : animez un personnage dans Animate JS (labels « walk », « jump »…), exportez-le, et pilotez-le depuis <b>votre</b> code JavaScript, dans n'importe quelle page ou moteur de jeu.</p>
 <h2>8.1 Exporter</h2>
 <ol>
@@ -377,7 +380,7 @@ export class MonPersoClip extends MovieClip {
 &lt;/html&gt;</code></pre>
 <div class="box"><b>Les trois règles d'intégration.</b> (1) <code>dt</code> est en <b>millisecondes</b>. (2) Un seul <code>update(dt)</code> par frame, <code>draw(ctx)</code> juste après. (3) Chaque instance a son état propre : créez deux <code>new MonPersoClip()</code> pour deux ennemis indépendants.</div>
 
-<h1 class="chap">9. Coder avec TweenJS : script de MovieClip et éditeur de code externe</h1>
+<h1 class="chap" id="chap9">9. Coder avec TweenJS : script de MovieClip et éditeur de code externe</h1>
 
 <h2>9.1 Le principe général</h2>
 <p>Dans Adobe Animate CC, les gros projets ActionScript 3 reposent sur une séparation nette : l'éditeur visuel s'occupe du dessin et de la timeline, et le code vit dans des fichiers <code>.as</code> séparés, édités dans un vrai éditeur de code. TweenJS reprend cette séparation :</p>
@@ -513,7 +516,7 @@ Scene.onEnterFrame(function (f) {
   <b>Récapitulatif express.</b> Scène = scripts nommés du document · MovieClip = bouton « MovieClip : ... » (une exécution par instance, Scene scopé au clip) · coder dehors = Exporter → VS Code → sauvegarder → Importer (tous navigateurs) ou Lier (Chromium, relecture auto au focus) · les exports restent autonomes, le code est toujours incrusté.
 </div>
 
-<h1 class="chap">10. Simplification de forme (Ramer-Douglas-Peucker)</h1>
+<h1 class="chap" id="chap10">10. Simplification de forme (Ramer-Douglas-Peucker)</h1>
 
 <h2>10.1 Le problème à résoudre</h2>
 <p>Un tracé dessiné à la <b>Plume</b> ou importé depuis un SVG contient souvent des points d'ancrage redondants : des sommets presque alignés qui n'apportent rien à la silhouette visuelle mais alourdissent le document. Le but de la simplification est double :</p>
@@ -663,7 +666,7 @@ simplifyShape(shape, tolerance = 1.0, closed = null, smoothPasses = 0)</code></p
   <li><b>Prévisualisation</b> : un curseur montrant en direct le résultat et le nombre de points conservés avant de valider.</li>
 </ul>
 
-<h1 class="chap">11. Nouveautés du 29/10/2026</h1>
+<h1 class="chap" id="chap11">11. Nouveautés du 29/10/2026</h1>
 <ul>
   <li><b>Peau d'oignon (onion skin)</b> : bouton dans la barre de la timeline + deux champs (nb passé / nb futur). Les images voisines de la tête de lecture s'affichent sous la scène — <b>bleues vers le passé, rouges vers l'avenir</b>, opacité dégressive. Édition seulement ; mémorisé d'une session à l'autre.</li>
   <li><b>Couleurs transparentes</b> : bouton ∅ dans le panneau Propriétés (Remplissage / Contour) pour poser <code>transparent</code> — ex. contour noir + remplissage transparent. Les tweens de couleur fondent proprement vers/depuis transparent (canal alpha).</li>
@@ -676,7 +679,7 @@ simplifyShape(shape, tolerance = 1.0, closed = null, smoothPasses = 0)</code></p
   <li><b>Grille + snap + règles</b> : barre de la timeline — bouton grille (espacement réglable en px), bouton aimant (les déplacements et créations s'arrondissent à la grille), bouton règles. Règles graduées en haut/à gauche de la scène (pas adaptatif au zoom) ; glisser depuis une règle pose un guide (tireté orange, persisté dans le JSON, clic droit sur le guide pour le supprimer).</li>
 </ul>
 
-<h1 class="chap">12. Dépannage</h1>
+<h1 class="chap" id="chap12">12. Dépannage</h1>
 <table>
   <tr><th>Symptôme</th><th>Cause probable</th><th>Remède</th></tr>
   <tr><td><code>ReferenceError: X is not defined</code></td><td>L'instance n'existe pas à l'image courante, ou le nom diffère (casse, espace)</td><td>Quadri-diagnostic ; vérifier le Nom d'instance et l'image</td></tr>
@@ -687,7 +690,7 @@ simplifyShape(shape, tolerance = 1.0, closed = null, smoothPasses = 0)</code></p
   <tr><td>L'export HTML est blanc</td><td>Vieille version (bug corrigé)</td><td>Re-exporter depuis une version à jour</td></tr>
 </table>
 
-<h1 class="chap">13. Annexes</h1>
+<h1 class="chap" id="chap13">13. Annexes</h1>
 <h2>12.1 Raccourcis clavier</h2>
 <table>
   <tr><th>Touche</th><th>Action</th></tr>
@@ -722,7 +725,7 @@ simplifyShape(shape, tolerance = 1.0, closed = null, smoothPasses = 0)</code></p
   <li>Les bibliothèques CreateJS embarquées (EaselJS, TweenJS, SoundJS, PreloadJS) restent sous leur licence MIT d'origine.</li>
 </ul>
 
-<h1 class="chap">14. Nouveautés du 31/10 au 18/11/2026</h1>
+<h1 class="chap" id="chap14">14. Nouveautés du 31/10 au 18/11/2026</h1>
 
 <h2>14.1 Pinceau : 5 nouveaux motifs et pression du stylet (09/11)</h2>
 <ul>
@@ -795,6 +798,21 @@ simplifyShape(shape, tolerance = 1.0, closed = null, smoothPasses = 0)</code></p
   <li><b>Motion guide « orient to path »</b> : le calque guidé pivote selon la tangente de la courbe.</li>
   <li><b>Pinceau texture + éclaboussures</b> : sélecteur « Texture » (mosaïque d'une image importée) et case « Éclaboussures » + intensité (gouttelettes déterministes autour du tracé).</li>
   <li><b>Lien vivant aussi sur les scripts d'image</b> : bouton « + Sur cette image » puis « Lier » ; les fichiers liés sont relus toutes les 2 s (watch par polling), plus seulement au focus.</li>
+</ul>
+
+<h2>14.14 Brosses prévues — inspirées Krita / Autodesk Sketchbook (en projet)</h2>
+<ul>
+  <li><b>Nouveaux motifs</b> : Copic / marqueur alcool (translucide, les couches se superposent et foncent), aquarelle à bords humides (bavure + granulation), encre à bavure, pastel gras / huile (impasto), bombe aérosol, tampons le long du tracé (herbe, feuilles, étoiles — espacement réglable), brosse à poils « bristles », hachures, double trait, néon / glow, surligneur semi-transparent.</li>
+  <li><b>Fonctionnalités transversales</b> : jitter (taille / opacité / angle à chaque dab), espacement des tampons, symétrie (miroir X/Y, radial), gomme &amp; smudge / color smudge (façon Krita), dégradé de couleur le long du trait.</li>
+  <li>Implémentation prévue dans <code>src/util/brushGeom.js</code> + panneau Propriétés ; suivi des cases dans <code>todo.txt</code>.</li>
+</ul>
+
+<h2>14.15 Brosses Krita / Sketchbook implémentées — 100 % vectoriel (voir todo.txt)</h2>
+<ul>
+  <li><b>9 nouveaux motifs</b> (total 18) : <code>copic</code> (alcool, alpha 0,55), <code>ink</code> (bavure), <code>pastel</code>, <code>spray</code> (aérosol, alpha 0,28), <code>highlighter</code> (surligneur, alpha 0,35), <code>glow</code> (néon, halo shadowBlur), <code>hatch</code> (hachures, remplissage pattern de lignes diagonales), <code>double</code> et <code>bristles</code> (multi-polygones : 2 / 5 sous-traits parallèles).</li>
+  <li><b>Jitter</b> (0–100 %) : variation déterministe de largeur point par point. <b>Symétrie</b> : miroir H / V / H+V / radial 4× autour du centre du tracé.</li>
+  <li>Géométrie : <code>brushToPolys()</code> + <code>PATTERN_FX</code> dans <code>src/util/brushGeom.js</code> (déterministe, aperçu = rendu final). Rendu éditeur : Konva (<code>globalAlpha</code>, <code>shadowBlur</code>, <code>fillPatternImage</code>) ; exports : canvas 2D autonome (<code>tweenRuntime.js</code>, sous-polygones <code>brushPolys</code>, <code>brushFx</code>).</li>
+  <li>Gomme / smudge / color smudge <b>exclus</b> : ils exigeraient une couche raster — le projet reste vectoriel.</li>
 </ul>
 
 </body>
