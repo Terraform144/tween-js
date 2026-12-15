@@ -426,8 +426,37 @@ export function mountPropertiesPanel(container, state) {
       ['glow', 'Néon (glow)'],
       ['hatch', 'Hachures'],
       ['double', 'Double trait'],
-      ['bristles', 'Poils (bristles)']
+      ['bristles', 'Poils (bristles)'],
+      ['watercolor', 'Aquarelle (bords humides)'],
+      ['stamp', 'Tampons le long du tracé']
     ], (v) => { state.brushPattern = v; notify(state); });
+
+    // Tampons : forme du tampon + espacement (motif 'stamp' uniquement)
+    if (state.brushPattern === 'stamp') {
+      enumRow('Forme du tampon', state.brushStampKind || 'star', [
+        ['star', 'Étoile'],
+        ['leaf', 'Feuille'],
+        ['grass', 'Herbe'],
+        ['dot', 'Point rugueux']
+      ], (v) => { state.brushStampKind = v; notify(state); });
+      numberRow('Espacement', state.brushSpacing != null ? state.brushSpacing : 25, (v) => { state.brushSpacing = Math.max(1, Math.min(100, v)); notify(state); }, { step: 5, min: 1, max: 100, title: 'Espacement entre tampons, en % de la taille du pinceau (100 % = tampons qui se touchent)' });
+    }
+
+    // Dégradé de couleur le long du trait
+    const grow = document.createElement('div');
+    grow.className = 'prop-row';
+    const gl = document.createElement('label');
+    gl.textContent = 'Dégradé le long du trait';
+    const gchk = document.createElement('input');
+    gchk.type = 'checkbox';
+    gchk.checked = !!state.brushGradient;
+    gchk.addEventListener('change', () => { state.brushGradient = gchk.checked; notify(state); });
+    linkLabelToField(gl, gchk);
+    grow.append(gl, gchk);
+    body.appendChild(grow);
+    if (state.brushGradient) {
+      colorRow('Couleur d’arrivée', state.brushGradientColor || '#268bd2', (v) => { state.brushGradientColor = v; notify(state); });
+    }
 
     numberRow('Jitter', state.brushJitter, (v) => { state.brushJitter = Math.max(0, Math.min(100, v)); notify(state); }, { step: 5, min: 0, max: 100 });
 

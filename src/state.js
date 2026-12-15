@@ -19,7 +19,7 @@ export function createEditorState(doc) {
     strokeColor: '#073642',
     strokeWidth: 2,
     brushSize: 5,
-    brushPattern: 'round', // Patterns: round, flat, calligraphy, taper, pencil, marker, airbrush, drybrush, chalk, copic, ink, pastel, spray, highlighter, glow, hatch, double, bristles
+    brushPattern: 'round', // Patterns: round, flat, calligraphy, taper, pencil, marker, airbrush, drybrush, chalk, copic, ink, pastel, spray, highlighter, glow, hatch, double, bristles, watercolor, stamp
     brushJitter: 0,         // variation déterministe de largeur à chaque point, 0..100 %
     brushSymmetry: 'none',  // symétrie du tracé : none | h | v | hv | radial (miroir autour du centre de la bbox)
     brushPressure: false,  // sensibilité à la pression du stylet (PointerEvent.pressure) — off par défaut (souris = 0.5)
@@ -27,6 +27,10 @@ export function createEditorState(doc) {
     brushTextureAssetId: null, // asset image utilisé comme texture de remplissage des traits (null = couleur unie)
     brushSpatter: false,       // éclaboussures autour du tracé
     brushSpatterIntensity: 40, // intensité des éclaboussures, 0..100 %
+    brushStampKind: 'star',   // forme des tampons (motif 'stamp') : dot | star | leaf | grass
+    brushSpacing: 25,          // espacement des tampons, 0..100 % de la taille (100 % = tampons qui se touchent)
+    brushGradient: false,     // dégradé de couleur le long du trait
+    brushGradientColor: '#268bd2', // couleur d'arrivée du dégradé le long du trait
     zoom: 1,
     onionSkin: defaultOnionSkin(), // peau d'oignon : fantômes bleus (passé) / rouges (futur) — réglage d'interface global, persisté via prefs (voir main.js / Timeline.js)
     audioAssetId: null, // dernier asset audio importé/sélectionné pour la piste audio (réglage d'interface global)

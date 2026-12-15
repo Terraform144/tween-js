@@ -32,13 +32,26 @@ export function audioAssets(doc) {
 }
 
 // Joue les sons d'une frame donnée (navigateur uniquement). Retourne le nb joués.
-export function playFrameSounds(doc, frame) {
+// Si audioCtx est fourni (AudioContext), chaque son y est routé via
+// createMediaElementSource -> mediaDest (MediaStreamAudioDestinationNode)
+// pour être capturé par MediaRecorder, tout en restant audible (connecté
+// aussi à audioCtx.destination).
+export function playFrameSounds(doc, frame, audioCtx = null, mediaDest = null) {
   if (typeof Audio === 'undefined') return 0;
   let n = 0;
   for (const ev of audioEventsAt(doc, frame)) {
     const asset = (doc.assets || {})[ev.assetId];
     if (asset && asset.dataUrl) {
-      try { new Audio(asset.dataUrl).play(); n++; } catch (e) { /* son illisible : on ignore */ }
+      try {
+        const el = new Audio(asset.dataUrl);
+        if (audioCtx && mediaDest && audioCtx.createMediaElementSource) {
+          const src = audioCtx.createMediaElementSource(el);
+          src.connect(mediaDest);           // vers le MediaRecorder
+          src.connect(audioCtx.destination); // reste audible sur les enceintes
+        }
+        el.play();
+        n++;
+      } catch (e) { /* son illisible : on ignore */ }
     }
   }
   return n;

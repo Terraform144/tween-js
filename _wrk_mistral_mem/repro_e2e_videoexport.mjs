@@ -1,14 +1,16 @@
 // E2E export vidéo WebM — preuve dans un vrai navigateur (headless).
 // Scénario : doc 12 frames avec un rect qui bouge (x 50 → 450) ; on intercepte
 // URL.createObjectURL pour capturer le Blob téléchargé ; menu Fichier >
-// "Exporter vidéo WebM…" ; on vérifie : blob video/webm non vide, la lecture a
-// bien démarré puis l'état est restauré (playing=false), 0 pageerror.
+// "Exporter vidéo WebM…" ; la boîte de dialogue v2 s'ouvre (bitrate/résolution/
+// passes) ; on choisit 2 passes + 4 Mbps + résolution moitié ; on vérifie :
+// blob video/webm non vide, EBML valide, lecture restaurée, 0 pageerror.
 // Run: node _wrk_mistral_mem/repro_e2e_videoexport.mjs   (vite preview :4180 + puppeteer-core /tmp/e2e)
 import { createRequire } from 'module';
 import { writeFileSync } from 'fs';
+import { fileURLToPath } from 'url';
 import { createDocument, createShape, insertKeyframe } from '../src/core/model.js';
 
-const require = createRequire('/tmp/e2e/');
+const require = createRequire(fileURLToPath(new globalThis.URL('.', import.meta.url)) + 'node_modules/');
 const puppeteer = require('puppeteer-core');
 
 const CHROME = process.env.HOME + '/.local/chromium/chrome-headless-shell-linux64/chrome-headless-shell';
@@ -68,9 +70,46 @@ const clicked = await page.evaluate(() => {
 });
 ok(clicked, 'entrée "Exporter vidéo WebM…" présente et cliquée');
 
-// attend le blob téléchargé (12 frames à 24 fps ≈ 0,5 s + overhead)
+// la boîte de dialogue v2 doit s'ouvrir
+await page.waitForSelector('.vex-dialog', { timeout: 3000 });
+ok(true, 'boîte de dialogue .vex-dialog ouverte');
+
+// vérifie les champs présents
+const fields = await page.evaluate(() => ({
+  bitrate: !!document.querySelector('.vex-bitrate'),
+  res: !!document.querySelector('.vex-res'),
+  passes: !!document.querySelector('.vex-passes'),
+  ok: !!document.querySelector('.vex-ok'),
+  duration: document.querySelector('.vex-duration')?.textContent || '',
+}));
+ok(fields.bitrate && fields.res && fields.passes && fields.ok, 'champs bitrate/résolution/passes/bouton OK présents');
+ok(/\d/.test(fields.duration), 'durée estimée affichée: "' + fields.duration + '"');
+
+// règle : bitrate 4 Mbps, résolution "Moitié (50 %)" (index 4), passes 2
+// NB : on ne coche PAS la checkbox audio ici — AudioContext bloque en headless
+// shell sans périphérique audio ; le muxing est couvert par le harnais unitaire.
+await page.evaluate(() => {
+  const b = document.querySelector('.vex-bitrate');
+  b.value = '4';
+  b.dispatchEvent(new Event('input', { bubbles: true }));
+  const r = document.querySelector('.vex-res');
+  r.value = '4'; // Moitié (50 %) -> 160×100
+  r.dispatchEvent(new Event('change', { bubbles: true }));
+  const p = document.querySelector('.vex-passes');
+  p.value = '2';
+  p.dispatchEvent(new Event('input', { bubbles: true }));
+});
+const audioPresent = await page.evaluate(() => !!document.querySelector('.vex-audio'));
+ok(audioPresent, 'checkbox "Inclure l\'audio" présente dans la boîte de dialogue');
+const durAfter = await page.evaluate(() => document.querySelector('.vex-duration')?.textContent);
+ok(/1\.0 s/.test(durAfter), 'durée mise à jour après 2 passes: "' + durAfter + '" (attendu ~1.0 s)');
+
+// clique Exporter
+await page.click('.vex-ok');
+
+// attend le blob téléchargé (24 frames à 24 fps ≈ 1 s + overhead)
 let blob = null;
-for (let i = 0; i < 75; i++) {
+for (let i = 0; i < 100; i++) {
   await sleep(200);
   const caps = await page.evaluate(() => window.__captured.map((b) => ({ type: b.type, size: b.size })));
   const webm = caps.find((c) => c.type.includes('webm'));
@@ -79,7 +118,7 @@ for (let i = 0; i < 75; i++) {
 ok(!!blob, 'Blob webm téléchargé (capture createObjectURL)');
 if (blob) {
   ok(blob.type === 'video/webm', 'type video/webm (' + blob.type + ')');
-  ok(blob.size > 500, 'taille non vide (' + blob.size + ' octets — scène simple, vp9 compresse fort)');
+  ok(blob.size > 500, 'taille non vide (' + blob.size + ' octets)');
   // en-tête WebM = EBML (0x1A45DFA3)
   const head = await page.evaluate(async () => {
     const b = window.__captured.find((x) => x.type.includes('webm'));
@@ -89,17 +128,21 @@ if (blob) {
   ok(head === '1a45dfa3', 'en-tête EBML valide (1a45dfa3), lu: ' + head);
 }
 
+// la boîte de dialogue est fermée après export
+await sleep(300);
+const dialogGone = await page.evaluate(() => !document.querySelector('.vex-dialog'));
+ok(dialogGone, 'boîte de dialogue fermée après export');
+
 // l'état de lecture est restauré après l'export
-const after = await page.evaluate(() => ({ playing: window.__tjs_state ? window.__tjs_state.playing : null }));
-// (state non exposé globalement -> on vérifie via le bouton lecture de la timeline)
-const playBtn = await page.$('.tl-toolbar button[title*="Lecture"], .tl-toolbar button[title*="lecture"], .tl-toolbar .tl-play');
 const playing = await page.evaluate(() => {
-  // le loop remet state.playing=false à la fin de l'export ; on sonde via le DOM :
-  // le bouton lecture redevient "▶" (non actif)
   const b = document.querySelector('.tl-toolbar button[title*="Lecture"], .tl-toolbar button[title*="lecture"]');
   return b ? !b.classList.contains('active') : null;
 });
 ok(playing === true, 'lecture arrêtée après export (bouton lecture inactif)');
+
+// les prefs sont persistées
+const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('tweenjs:videoExportPrefs') || 'null'));
+ok(prefs && prefs.bitrateMbps === 4 && prefs.passes === 2 && prefs.resPreset === 4, 'prefs videoExportPrefs persistées: ' + JSON.stringify(prefs));
 
 ok(pageErrors.length === 0, '0 pageerror' + (pageErrors.length ? ' : ' + pageErrors.join(' | ') : ''));
 

@@ -14,3 +14,4 @@ public/*
 capacitor.config.json
 dev-server.err.log
 dev-server.log
+squashfs-root/

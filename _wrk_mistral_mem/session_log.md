@@ -412,3 +412,14 @@
 - Régressions vertes (mask 14/14 après fix sélecteurs, export IIB CLIQUE_OK_F2, scrollbars 22/22, onion 17/17, etc.).
 - Sync PureVanilla + APK 0 niché (flux canonique, md5 4 emplacements) + commits + push origin TweenJS_workflow.V.0.1.
 - Suite : 2 pomodoros sur le jeu IIB v3.0 (rappels cron calés à 15:39 et 16:04).
+
+
+---
+
+## 📅 **Session 51 - 06/12/2026 — reprise après gel + branche courante TweenJS_workflow.V.0.3**
+
+- Reprise post-gel (OOM 00:48-00:58, 0 swap) : zram 8 Go activé via pkexec (persistant au boot), gradle.properties limité (-Xmx1536m, workers.max=2, parallel=false), sshd/cups disable --now, conteneurs docker tempo-light stoppés (restart=no), mémo _wrk_mistral_mem/MEMO_ANTI_GEL.md.
+- Fin du flux interrompu : sync PureVanilla (bundle+css+README+docs), APK flux canonique (5 392 275 o, 0 niché, md5 dcd3184b… x4), Electron AppImage 114 238 899 o (md5 57b46aa2… x3, asar vérifié) déployé _APP + release/.
+- Commits a90522d + 01b127b, PUSH origin TweenJS_camera.V.0.1 (59d517e..01b127b).
+- AppImage Pomodoro-1.0.0 (125,7 Mo) -> /home/zulup/__ADM/ + pomodoro-app.desktop (menu via XDG_DATA_DIRS) pointant sur l'AppImage.
+- DEMANDE USER : branche courante = **TweenJS_workflow.V.0.3**, créée depuis TweenJS_camera.V.0.1 (01b127b), checkout fait. Non pushée (pas demandé).

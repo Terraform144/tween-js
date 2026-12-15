@@ -1495,3 +1495,76 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
 .st-el.selected { background: var(--accent-dim); color: var(--text); }
 .st-el.empty { font-style: italic; cursor: default; }
 .st-el.empty:hover { background: none; color: var(--text-dim); }
+
+/* ---- Modal export vidéo WebM (videoExportDialog.js) ---- */
+.vex-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+.vex-dialog {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 340px;
+  max-width: 92vw;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 13px;
+}
+.vex-title {
+  font-weight: 600;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.vex-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.vex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vex-row > span:first-child { color: var(--text-dim); flex-shrink: 0; }
+.vex-inline { display: flex; align-items: center; gap: 6px; }
+.vex-unit { color: var(--text-dim); font-size: 12px; }
+.vex-dialog input[type="number"], .vex-dialog select {
+  background: var(--bg-0);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 13px;
+  width: 90px;
+}
+.vex-dialog select { width: auto; max-width: 220px; }
+.vex-dialog input:focus, .vex-dialog select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.vex-info { color: var(--text-dim); font-size: 12px; padding-top: 2px; }
+.vex-duration { color: var(--accent); font-weight: 600; }
+.vex-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.vex-btn {
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 6px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.vex-btn:hover { background: var(--bg-3); }
+.vex-ok { background: var(--accent); color: #fff; border-color: var(--accent); }
+.vex-ok:hover { filter: brightness(1.1); background: var(--accent); }
+@media (max-width: 640px) {
+  .vex-dialog { min-width: 0; width: 92vw; }
+  .vex-row { flex-wrap: wrap; }
+}

@@ -21,8 +21,7 @@ function roughDisc(cx, cy, r, steps, salt) {
   return pts;
 }
 
-export function dist(a, b) {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+export function dist(a, b) {  return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
 export function norm(v) {
@@ -153,6 +152,31 @@ export const PATTERN_FX = {
 export function pressureToScale(p, sens) {
   const c = (typeof p === 'number' && !Number.isNaN(p)) ? Math.min(1, Math.max(0, p)) : 0.5;
   return (1 - sens) + sens * (0.15 + 0.85 * c);
+}
+
+// --- Couleurs (autonomes, hex #rrggbb) ---
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function rgbToHex(r, g, b) {
+  const h = (x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0');
+  return '#' + h(r) + h(g) + h(b);
+}
+// f < 1 assombrit, f > 1 éclaircit (ex. shadeColor('#ff0000', 0.5) -> bordeaux)
+export function shadeColor(hex, f) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  return rgbToHex(rgb[0] * f, rgb[1] * f, rgb[2] * f);
+}
+// Interpolation linéaire de deux couleurs hex (t = 0..1)
+export function lerpColorHex(c1, c2, t) {
+  const a = hexToRgb(c1), b = hexToRgb(c2);
+  if (!a) return c2; if (!b) return c1;
+  const k = Math.max(0, Math.min(1, t));
+  return rgbToHex(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
 }
 
 // Génère des points pour un demi-cercle (pour les extrémités arrondies)
@@ -312,6 +336,36 @@ function strokeOutline(rawPts, size, pattern, ps, jitter = 0) {
   return outline;
 }
 
+/* Contour élargi et rugueux pour la bordure humide de l'aquarelle (watercolor) :
+   même ligne centrale, demi-largeur augmentée avec grain déterministe. */
+function strokeOutlineEdge(rawPts, size, ps, jitter = 0) {
+  let pts = rawPts;
+  if (pts.length > 2) pts = smoothPoints(pts, 2);
+  if (pts.length === 1 || (pts.length === 2 && dist(pts[0], pts[1]) < 2)) {
+    return roughDisc(pts[0][0], pts[0][1], (size * ps(0)) / 2 * 1.3, 10, 30);
+  }
+  const n = pts.length;
+  const left = [], right = [], hw = new Array(n);
+  const jit = Math.max(0, Math.min(1, jitter || 0));
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+    const d = norm([next[0] - prev[0], next[1] - prev[1]]);
+    let h = (size / 2) * ps(i) * (1.12 + 0.28 * grain(i, 30));
+    if (jit > 0) h *= 1 + jit * (grain(i, 31) - 0.5) * 1.6;
+    hw[i] = h;
+    const nv = [-d[1], d[0]];
+    left.push([pts[i][0] + nv[0] * hw[i], pts[i][1] + nv[1] * hw[i]]);
+    right.push([pts[i][0] - nv[0] * hw[i], pts[i][1] - nv[1] * hw[i]]);
+  }
+  const outline = left.slice();
+  const dEnd = norm([pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]]);
+  outline.push(...capPts(pts[n - 1], dEnd, hw[n - 1], 8));
+  for (let i = n - 1; i >= 0; i--) outline.push(right[i]);
+  const dStart = norm([pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]]);
+  outline.push(...capPts(pts[0], [-dStart[0], -dStart[1]], hw[0], 8));
+  return outline;
+}
+
 /* Contour d'une sous-ligne parallèle, décalée de `offset` le long de la
    normale à la ligne centrale, avec sa propre demi-largeur (size réduit).
    Utilisé par les motifs multi-traits : double, bristles. */
@@ -351,6 +405,110 @@ function shiftedOutline(rawPts, size, offset, ps, jitter = 0, salt = 0) {
   return outline;
 }
 
+/* --- Tampons (stamps) le long du tracé ---
+   Forme d'un tampon individuel. kind: dot | star | leaf | grass.
+   angle = orientation (tangente du tracé), salt = grain déterministe. */
+function stampShape(p, size, kind, angle, salt = 0) {
+  const half = size / 2;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const rot = (x, y) => [p[0] + x * c - y * s, p[1] + x * s + y * c];
+  if (kind === 'star') {
+    // étoile à 5 branches (2 rayons alternés), légèrement rugueuse
+    const pts = [];
+    const n = 10;
+    for (let k = 0; k < n; k++) {
+      const a = (Math.PI * 2 * k) / n - Math.PI / 2;
+      const r = half * (k % 2 === 0 ? 1 : 0.45) * (0.85 + 0.3 * grain(k, salt));
+      pts.push(rot(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    return { points: pts };
+  }
+  if (kind === 'leaf') {
+    // feuille : ellipse allongée tournée selon la tangente
+    return { points: ellipsePts(p[0], p[1], half * 0.35, half, angle, 10) };
+  }
+  if (kind === 'grass') {
+    // herbe : 3 triangles fins (lames) penchés selon la tangente
+    const tris = [];
+    for (let b = -1; b <= 1; b++) {
+      const lean = b * 0.5 + (grain(b + 3, salt) - 0.5) * 0.25;
+      const base = rot(b * half * 0.35, 0);
+      const tip = rot(Math.sin(lean) * half, -Math.cos(lean) * half);
+      const dx = tip[0] - base[0], dy = tip[1] - base[1];
+      const dl = Math.hypot(dx, dy) || 1;
+      const w = half * 0.1;
+      tris.push([
+        base,
+        [base[0] - dy / dl * w, base[1] + dx / dl * w],
+        tip,
+      ]);
+    }
+    return { polys: tris.map(t => ({ points: t })) };
+  }
+  // dot : disque rugueux
+  return { points: roughDisc(p[0], p[1], half * 0.9, 9, salt) };
+}
+
+/* Tampons posés le long du tracé, espacés selon spacingPct (0..100 % de la
+   taille : 100 % = tampons qui se touchent). Retourne [{ points }].
+   Déterministe (grain par index). */
+export function stampDabs(corePts, size, kind = 'star', spacingPct = 25, salt = 31) {
+  if (!corePts || corePts.length === 0) return [];
+  const L = polyLength(corePts);
+  const step = Math.max(2, (size * Math.max(1, Math.min(100, spacingPct))) / 100);
+  const out = [];
+  // un tampon au départ, puis tous les step le long de l'arc
+  const count = Math.max(1, Math.floor(L / step) + 1);
+  for (let k = 0; k < count; k++) {
+    const s = Math.min(L, k * step);
+    const p = pointAtArc(corePts, s);
+    // tangente locale
+    const p2 = pointAtArc(corePts, Math.min(L, s + 1));
+    const angle = Math.atan2(p2[1] - p[1], p2[0] - p[0]);
+    const sh = stampShape(p, size * (0.85 + 0.3 * grain(k, salt)), kind, angle + (grain(k, salt + 1) - 0.5) * 0.6, salt + k);
+    if (sh.polys) out.push(...sh.polys);
+    else out.push({ points: sh.points });
+  }
+  return out;
+}
+
+/* --- Dégradé le long du trait : le tracé est découpé en quads (un par
+   segment du core lissé), chacun portera sa propre couleur (assignée par
+   l'appelant via poly.fill). Retourne [{ points }]. */
+export function gradientQuads(rawPts, size, ps = null, jitter = 0, salt = 41) {
+  let pts = rawPts;
+  if (pts.length > 2) pts = smoothPoints(pts, 2);
+  if (pts.length === 1) {
+    const d = dabShape(pts[0], size * (ps ? ps(0) : 1), 'round');
+    return [{ points: d.points }];
+  }
+  const n = pts.length;
+  const hw = new Array(n);
+  const jit = Math.max(0, Math.min(1, jitter || 0));
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+    const d = norm([next[0] - prev[0], next[1] - prev[1]]);
+    let h = (size / 2) * (ps && ps(i) != null ? ps(i) : 1);
+    if (jit > 0) h *= 1 + jit * (grain(i, salt) - 0.5) * 1.6;
+    hw[i] = h;
+  }
+  const quads = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const d = norm([b[0] - a[0], b[1] - a[1]]);
+    const nv = [-d[1], d[0]];
+    quads.push({
+      points: [
+        [a[0] + nv[0] * hw[i], a[1] + nv[1] * hw[i]],
+        [b[0] + nv[0] * hw[i + 1], b[1] + nv[1] * hw[i + 1]],
+        [b[0] - nv[0] * hw[i + 1], b[1] - nv[1] * hw[i + 1]],
+        [a[0] - nv[0] * hw[i], a[1] - nv[1] * hw[i]],
+      ],
+    });
+  }
+  return quads;
+}
+
 /* rawPts: [[x,y],...] absolute stage coordinates (>= 1 point).
    pressureScale (optionnel) : facteur de demi-largeur par point (0..1+),
    typiquement produit par pressureToScale — null = taille fixe historique.
@@ -367,10 +525,11 @@ export function brushToPoly(rawPts, size, pattern = 'round', pressureScale = nul
    produisent plusieurs contours parallèles. jitter (0..1) ajoute une variation
    déterministe de largeur point par point.
    Returns { polys: [{ points, w, h, cx, cy }, ...], w, h, cx, cy } (bbox globale) */
-export function brushToPolys(rawPts, size, pattern = 'round', pressureScale = null, jitter = 0) {
+export function brushToPolys(rawPts, size, pattern = 'round', pressureScale = null, jitter = 0, opts = null) {
   pattern = pattern || 'round';
   size = Math.max(1, size);
   const ps = (i) => (pressureScale && pressureScale[i] != null) ? pressureScale[i] : 1;
+  opts = opts || {};
 
   let outlines;
   if (pattern === 'double') {
@@ -379,6 +538,21 @@ export function brushToPolys(rawPts, size, pattern = 'round', pressureScale = nu
   } else if (pattern === 'bristles') {
     // Poils (bristles) : 5 traits fins en éventail autour de la ligne centrale
     outlines = [-0.4, -0.2, 0, 0.2, 0.4].map((o, k) => shiftedOutline(rawPts, size * 0.22, size * o, ps, jitter, k + 1));
+  } else if (pattern === 'stamp') {
+    // Tampons le long du tracé (espacement réglable en % de la taille)
+    return Object.assign(
+      { polys: stampDabs(rawPts, size, opts.stampKind || 'star', opts.spacing != null ? opts.spacing : 25).map(p => Object.assign({ points: p.points }, bboxOf(p.points))) },
+      (() => { const all = stampDabs(rawPts, size, opts.stampKind || 'star', opts.spacing != null ? opts.spacing : 25).map(p => p.points); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const pl of all) for (const q of pl) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); } return { w: c - a, h: d - b, cx: (a + c) / 2, cy: (b + d) / 2 }; })()
+    );
+  } else if (pattern === 'watercolor') {
+    // Aquarelle : core + bordure humide (outline élargi et rugueux, role 'edge')
+    const core = strokeOutline(rawPts, size, 'round', ps, jitter);
+    const edgePts = strokeOutlineEdge(rawPts, size, ps, jitter);
+    outlines = [core, edgePts];
+    const polys = outlines.map((points, idx) => Object.assign({ points, role: idx === 1 ? 'edge' : 'core' }, bboxOf(points)));
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const p of polys) { minx = Math.min(minx, p.cx - p.w / 2); maxx = Math.max(maxx, p.cx + p.w / 2); miny = Math.min(miny, p.cy - p.h / 2); maxy = Math.max(maxy, p.cy + p.h / 2); }
+    return { polys, w: maxx - minx, h: maxy - miny, cx: (minx + maxx) / 2, cy: (miny + maxy) / 2 };
   } else {
     outlines = [strokeOutline(rawPts, size, pattern, ps, jitter)];
   }

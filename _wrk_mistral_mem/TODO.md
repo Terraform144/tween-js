@@ -1,5 +1,5 @@
 # TODO — Idées et prochaines étapes TweenJS
-*Mis à jour le 18/11/2026 — colonne des calques escamotable + infobulle nom de calque livrées (session 39, non committée) ; avant : scrollbars + piste caméra timeline v2 + Scene.camera pushées sur origin/TweenJS_workflow.V.0.1*
+*Mis à jour le 06/12/2026 — session 47 : brosses aquarelle/tampons/espacement/dégradé livrées ; avant session 46 : boîte « Scène courante » (accordéon par calques dans Bibliothèque/Scripts/Propriétés, clic = sélection), fix « Compiler un HTML » (virgule orpheline __tjsChild), fusion de todo.txt dans ce fichier (backlog brosses ci-dessous). Avant : colonne des calques escamotable + infobulle (session 39), scrollbars + piste caméra v2 + Scene.camera (pushés origin)*
 
 ---
 
@@ -13,7 +13,7 @@
 ## 🎯 Prochaines priorités
 
 - [x] **Dégradés (linéaire / radial)** — ✅ livré 29/10 : uniquement dans les propriétés de la forme (demande user), stops éditables avec ∅ transparent, tween interpolé, éditeur + tous les exports. Harnais 21/21 + E2E 13/13 (pixels éditeur + export).
-- [x] **Export vidéo WebM** — ✅ livré 31/10 : menu Fichier > « Exporter vidéo WebM… », `src/export/videoExport.js` (MediaRecorder vp9>vp8>webm sur canvas 2D alimenté par `stage.konvaStage.toCanvas()` à chaque changement de frame, une passe frame 0→frameCount-1 pilotée par la boucle de lecture réelle, état restauré après, `<nom>.webm` téléchargé). Harnais 16/16 + E2E navigateur 8/8 (blob EBML valide). v2 : piste audio muxée, boucle N passes, choix résolution/bitrate.
+- [x] **Export vidéo WebM** — ✅ livré 31/10, **v2 06/12 (session 52)** : bitrate/résolution/passes réglables via boîte de dialogue modale, **v3 06/12 : muxing audio** (checkbox « Inclure l'audio », AudioContext + MediaStreamDestination routé via state.videoAudioCtx, playFrameSounds avec createMediaElementSource, pistes combinées dans MediaRecorder). Harnais 26/26 + E2E 15/15. À valider en vrai navigateur (AudioContext headless shell sans device audio).
 
 ## 🔧 Confort / précision
 
@@ -57,6 +57,39 @@
 - [x] **Colonne des calques escamotable + infobulle du nom** — ✅ livré 18/11 (session 39) : bouton `panelLeft` en tête de la toolbar timeline → classe `layers-hidden` sur `#timeline` (header + options masqués, `.tl-body` en `0px 1fr`, pistes pleine largeur), pref `timelineLayersHidden` persistée (repliée par défaut sur téléphone) ; `title` du `.layer-name` = nom complet + « double-clic pour renommer ». E2E `repro_e2e_layers_col.mjs` 15/15 ; régressions scrollbars 22/22, mask 14/14, camera_track2 OK.
 
 - [x] **Scrollbars H/V quand la scène déborde** — ✅ livré 12/11 : `#stage-container` est lui-même le scroller (`overflow:auto`, `max-width/height:100%` dans `#stage-wrap`, centrage « sûr » par `margin:auto` — avec l'ancien `justify-content:center`, le débordement haut/gauche était coupé et inatteignable). Scrollbars natives dès que la feuille dépasse (zoom ou fenêtre étroite), plein écran compris (natif + repli CSS). Le pan (outil main) passe par le scroll natif (plus de transform CSS) : les scrollbars reflètent toujours la vue. Règles épinglées dans `#stage-wrap` (hors du scroller), graduations re-tracées à chaque scroll. Zoom (molette Ctrl / boutons) ancré au curseur / au centre via `applyZoom(anchor)`. E2E 22/22 (`repro_e2e_scrollbars.mjs`) + `repro_e2e_touch_pan.mjs` TOUS OK (pan tactile+souris, hors plein écran et en plein écran CSS) ; régressions grid/theme/guidesnap/onion/mask/projectopen/videoexport/camera_track/click OK. NB : repro_e2e_warp échoue P2/P3/P4 AUSSI sans ces changements (préexistant sur ce poste Linux).
+
+## 🆕 Session 46 (06/12/2026)
+
+- [x] **Boîte « Scène courante »** — accordéon par calques dans Bibliothèque/Scripts/Propriétés (`src/ui/SceneTree.js`), clic sur un élément = sélection dans la scène. E2E 8/8 (`repro_e2e_scenetree.mjs`), non-régression layers_col 15/15.
+- [x] **Fix « Compiler un HTML »** — virgule orpheline dans les registres vides (`__tjsChild`) tuait `tweenjsStart()` (`exportCompiled.js`, fix `regBlock`). E2E 7/7 classique + compilé, navigation laby 7/7.
+- [x] **Doc : sommaire en hyperliens** — ancres `chap1..14` + liens internes HTML **et PDF** (14 liens vérifiés), sync 3 emplacements (md5 1bc7799a…).
+- [x] **Démo IIB 16:9** — `_wrk_mistral_mem/IIB_livre_16x9.test.json` : 5 scènes 1600×900, labyrinthe 2,5D raycasting en dernière frame, fix canvas fantôme à l'arrêt de lecture. E2E éditeur 4/4.
+- [x] **Déploiements** — Electron AppImage (md5 6eb67b95… ×2) + APK flux canonique (md5 dcd3184b… ×4), 0 APK niché.
+
+## 🎨 Backlog brosses (fusion de l'ancien todo.txt, 06/12/2026)
+
+- - [x] Color dans la version mobile (color panel <-- personnel) -- Done Mistral 2026
+- - [x] Timeline doit être scollable horizontallement -- Done Mistral 2026
+
+-- Brosses prevues (inspirees Krita / Autodesk Sketchbook) --
+Nouveaux motifs :
+- [x] Copic / marqueur alcool (translucide alpha 0.55) -- Done Mistral 2026
+- [x] Aquarelle a bords humides (bavure + granulation, 2 tons : core + bordure humide assombrie) -- Done Mistral 06/12 (session 47, motif 'watercolor')
+- [x] Encre avec bavure (ink bleed, bords plumeux) -- Done Mistral 2026
+- [x] Pastel gras (texture poudreuse, alpha 0.85) -- Done Mistral 2026
+- [x] Bombe aerosol (bouffees douces alpha 0.28 + spatter) -- Done Mistral 2026
+- [x] Tampons le long du trace (formes etoile/feuille/herbe/point, le long de l'arc, deterministes) -- Done Mistral 06/12 (session 47, motif 'stamp' + forme + espacement regglable)
+- [x] Brosse a poils / bristles (5 sous-traits fins en eventail) -- Done Mistral 2026
+- [x] Hachures (remplissage pattern de lignes diagonales, vectoriel) -- Done Mistral 2026
+- [x] Double trait (2 sous-polygones paralleles) -- Done Mistral 2026
+- [x] Neon / glow (halo shadowBlur, editeur + export) -- Done Mistral 2026
+- [x] Surligneur (bande large alpha 0.35) -- Done Mistral 2026
+Fonctionnalites transversales :
+- [x] Jitter (variation deterministe de largeur a chaque point, 0..100 %) -- Done Mistral 2026
+- [x] Espacement (spacing) des tampons -- Done Mistral 06/12 : 1..100 % de la taille (100 % = tampons jointifs), champ brushSpacing, E2E 25/50/100 % verifies
+- [x] Symetrie (miroir H / V / H+V / radial 4x autour du centre) -- Done Mistral 2026
+- [ ] Gomme / doigt smudge / color smudge -- EXCLU : necessite une couche raster, on reste vectoriel
+- [x] Degrade de couleur le long du trait -- Done Mistral 06/12 (session 47) : quad par segment, lerp couleur depart -> couleur d'arrivee (brushGradient + brushGradientColor), editeur + runtime
 
 ---
 

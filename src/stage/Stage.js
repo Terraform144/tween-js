@@ -12,7 +12,7 @@ import { getClipState } from '../runtime/clipStates.js';
 import { notify } from '../state.js';
 import { fullscreenElement } from '../util/fullscreen.js';
 import { ICONS } from '../ui/icons.js';
-import { brushToPolys, pressureToScale, spatterDots, bboxOf, PATTERN_FX } from '../util/brushGeom.js';
+import { brushToPolys, pressureToScale, spatterDots, bboxOf, PATTERN_FX, gradientQuads, lerpColorHex, shadeColor } from '../util/brushGeom.js';
 
 // --- Brosses : effets vectoriels (hachures) et symétrie ---
 // Cache de motifs de hachures (canvas 8x8, lignes diagonales dans la couleur demandée)
@@ -57,19 +57,48 @@ function brushSymVariants(state, pts) {
   return variants;
 }
 
-// Génère tous les polygones du trait courant (motif + jitter + symétrie)
+// Génère tous les polygones du trait courant (motif + jitter + symétrie).
+// Chaque poly = { points, fill?, alpha?, role? } : fill/alpha par défaut
+// (couleur du trait), surchargés pour l'aquarelle (bordure humide) et le
+// dégradé le long du trait (un quad coloré par segment).
 function computeBrushPolys(state, pts, pressureScale = null) {
   const brushSize = state.brushSize || 5;
   const pattern = state.brushPattern || 'round';
   const jitter = (state.brushJitter || 0) / 100;
+  const color = state.strokeColor || '#000000';
+  const opts = { stampKind: state.brushStampKind || 'star', spacing: state.brushSpacing != null ? state.brushSpacing : 25 };
   const all = [];
   for (const variant of brushSymVariants(state, pts)) {
-    const r = brushToPolys(variant, brushSize, pattern, pressureScale, jitter);
-    for (const p of r.polys) all.push(p.points);
+    let r;
+    if (state.brushGradient && state.brushGradientColor && pts.length > 1) {
+      // Dégradé le long du trait : un quad par segment, couleur interpolée
+      const quads = gradientQuads(variant, brushSize, (i) => (pressureScale && pressureScale[i] != null) ? pressureScale[i] : 1, jitter);
+      const n = quads.length;
+      quads.forEach((q, i) => {
+        all.push({ points: q.points, fill: lerpColorHex(color, state.brushGradientColor, n > 1 ? i / (n - 1) : 0), alpha: 1 });
+      });
+      continue;
+    }
+    r = brushToPolys(variant, brushSize, pattern, pressureScale, jitter, opts);
+    for (const p of r.polys) {
+      if (pattern === 'watercolor') {
+        // bordure humide (role 'edge') : couleur assombrie, plus transparente, dessinée SOUS le core
+        if (p.role === 'edge') all.push({ points: p.points, fill: shadeColor(color, 0.45), alpha: 0.38, role: 'edge' });
+        else all.push({ points: p.points, fill: color, alpha: 0.82, role: 'core' });
+      } else if (pattern === 'stamp') {
+        all.push({ points: p.points, fill: color, alpha: 0.95 });
+      } else {
+        all.push({ points: p.points, fill: color, alpha: 1 });
+      }
+    }
+  }
+  // l'aquarelle dessine la bordure AVANT le core : tri stable edge-first
+  if (pattern === 'watercolor') {
+    all.sort((a, b) => ((a.role === 'edge' ? 0 : 1) - (b.role === 'edge' ? 0 : 1)));
   }
   // bbox globale
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
-  for (const poly of all) for (const p of poly) {
+  for (const poly of all) for (const p of poly.points) {
     minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]);
     miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]);
   }
@@ -411,7 +440,9 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
             points: el.points.map(clonePathPoint),
             closed: !!el.closed,
             brushPoly: el.brushPoly,
-            brushPolys: el.brushPolys ? el.brushPolys.map(poly => poly.map(clonePathPoint)) : null,
+            brushPolys: el.brushPolys ? el.brushPolys.map(poly => Array.isArray(poly)
+              ? poly.map(clonePathPoint)
+              : { points: (poly.points || []).map(clonePathPoint), fill: poly.fill != null ? poly.fill : null, alpha: poly.alpha != null ? poly.alpha : null, role: poly.role || null }) : null,
             brushFx: el.brushFx || null,
             fillCol: el.fill,
             brushSpatter: el.brushSpatter || null,
@@ -426,15 +457,27 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
               const d = shape.getAttr('elData');
               ctx.beginPath();
               if (d.brushPoly) {
-                // Dessiner le(s) polygone(s) de brush directement
+                // Dessiner le(s) polygone(s) de brush directement.
+                // Format moderne : { points, fill?, alpha? } ; ancien : [points]
                 const polys = (d.brushPolys && d.brushPolys.length) ? d.brushPolys : [d.points];
-                for (const poly of polys) {
-                  if (!poly.length) continue;
+                const baseFill = shape.fill() || '#000';
+                for (const polyRaw of polys) {
+                  const isObj = !Array.isArray(polyRaw);
+                  const poly = isObj ? polyRaw.points : polyRaw;
+                  const pFill = (isObj && polyRaw.fill) || baseFill;
+                  const pAlpha = isObj && polyRaw.alpha != null ? polyRaw.alpha : 1;
+                  if (!poly || !poly.length) continue;
+                  ctx.beginPath();
                   ctx.moveTo(poly[0].x, poly[0].y);
                   for (let i = 1; i < poly.length; i++) {
                     ctx.lineTo(poly[i].x, poly[i].y);
                   }
                   if (d.closed) ctx.closePath();
+                  ctx.save();
+                  ctx.globalAlpha *= pAlpha;
+                  ctx.fillStyle = pFill;
+                  ctx.fill();
+                  ctx.restore();
                 }
               } else {
                 tracePath(ctx, d.points, d.closed);
@@ -2468,13 +2511,19 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
     const previewNode = new Konva.Shape({
       listening: false,
       sceneFunc: (ctx, shape) => {
-        ctx.beginPath();
+        const fxAlpha = fx && fx.alpha != null ? fx.alpha : 1;
         for (const poly of result.polys) {
-          ctx.moveTo(poly[0][0], poly[0][1]);
-          for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
+          const pts = poly.points || poly;
+          if (!pts.length) continue;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
           ctx.closePath();
+          ctx.globalAlpha = (poly.alpha != null ? poly.alpha : 1) * fxAlpha;
+          ctx.fillStyle = poly.fill || state.strokeColor;
+          ctx.fill();
         }
-        ctx.fillStrokeShape(shape);
+        ctx.globalAlpha = 1;
       },
       fill: state.strokeColor,
       stroke: state.strokeColor,
@@ -2527,7 +2576,9 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
     // Générer le polygone final avec les points finaux (motif + jitter + symétrie)
     const pts = drawState.points.map(p => [p.x, p.y]);
     const finalResult = computeBrushPolys(state, pts, brushPressureScale());
-    const mainPoly = finalResult.polys[0] || [];
+    // poly principal = core de l'aquarelle, sinon le 1er poly
+    const mainPolyObj = finalResult.polys.find(p => p.role === 'core') || finalResult.polys[0] || { points: [] };
+    const mainPoly = mainPolyObj.points || [];
 
     // Créer un shape path fermé avec le polygone
     // On utilise createShape mais on va stocker le polygone dans un format spécial
@@ -2545,8 +2596,15 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
       stroke: 'transparent',
       strokeWidth: 0,
       brushPoly: true, // Flag pour indiquer que c'est un polygone de brush
-      // Tous les sous-polygones (motifs multi-traits : double, bristles ; symétrie)
-      brushPolys: finalResult.polys.map(poly => poly.map(p => createPathPoint(p[0] - finalResult.cx, p[1] - finalResult.cy))),
+      // Tous les sous-polygones (motifs multi-traits, symétrie, aquarelle,
+      // tampons, dégradé) : { points, fill?, alpha?, role? } — fill/alpha
+      // null = couleur/alpha par défaut de l'élément (rétrocompatible)
+      brushPolys: finalResult.polys.map(poly => ({
+        points: (poly.points || poly).map(p => createPathPoint(p[0] - finalResult.cx, p[1] - finalResult.cy)),
+        fill: poly.fill != null ? poly.fill : null,
+        alpha: poly.alpha != null ? poly.alpha : null,
+        role: poly.role || null,
+      })),
       // Effets vectoriels du motif (alpha, glow, hachures)
       brushFx: Object.assign({ pattern }, PATTERN_FX[pattern] || {}),
       // Points centraux du tracé (relatifs au centre) — utilisés pour les

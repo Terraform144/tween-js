@@ -627,9 +627,26 @@ function drawShape(ctx, el, data) {
       // Trait de pinceau : sous-polygones (double/bristles/symétrie) + effets vectoriels
       const fx = el.brushFx || null;
       const polys = (el.brushPoly && el.brushPolys && el.brushPolys.length) ? el.brushPolys : [pts];
+      // Un poly peut être un tableau de points (ancien format) ou un objet
+      // { points, fill?, alpha? } (aquarelle, tampons, dégradé le long du trait)
+      const polyList = polys.map(pl => Array.isArray(pl) ? { points: pl, fill: null, alpha: null } : pl);
+      const hasPerPolyColor = polyList.some(pl => pl.fill || pl.alpha != null);
       const pathAll = () => {
         ctx.beginPath();
-        for (const pl of polys) tracePath(ctx, pl, !!el.closed);
+        for (const pl of polyList) tracePath(ctx, pl.points, !!el.closed);
+      };
+      const pathEach = () => {
+        // dessine chaque sous-polygone avec sa propre couleur/alpha
+        for (const pl of polyList) {
+          if (!pl.points || !pl.points.length) continue;
+          ctx.beginPath();
+          tracePath(ctx, pl.points, !!el.closed);
+          ctx.save();
+          if (pl.alpha != null) ctx.globalAlpha *= pl.alpha;
+          if (pl.fill) ctx.fillStyle = pl.fill;
+          ctx.fill();
+          ctx.restore();
+        }
       };
       ctx.save();
       if (fx && fx.alpha != null) ctx.globalAlpha *= fx.alpha;
@@ -658,8 +675,11 @@ function drawShape(ctx, el, data) {
         }
       }
       if (!filled) {
-        pathAll();
-        if (el.closed && (el.fill || el.fillGradient)) ctx.fill();
+        if (hasPerPolyColor && el.closed) pathEach();
+        else {
+          pathAll();
+          if (el.closed && (el.fill || el.fillGradient)) ctx.fill();
+        }
       }
       if (el.strokeWidth) { pathAll(); ctx.stroke(); }
       ctx.restore();

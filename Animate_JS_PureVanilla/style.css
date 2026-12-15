@@ -152,6 +152,7 @@ html, body {
 .archives-menu-panel {
   max-height: 400px;
   overflow-y: auto;
+  max-width: min(92vw, 560px); /* pas de débordement hors écran (mobile) : le nom tronque avec ellipsis */
 }
 
 .archives-empty {
@@ -230,12 +231,16 @@ html, body {
 }
 
 .archive-remote-name {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  width: auto; /* neutralise le width:100% de .archive-item dans la ligne flex */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .archive-remote-del {
-  flex: none;
+  flex: 0 0 26px;
   width: 26px;
   height: 26px;
   display: inline-flex;
@@ -283,6 +288,20 @@ html, body {
 }
 #menubar label { color: var(--text-dim); margin-left: 6px; font-size: 12px; flex: none; }
 #menubar input[type="text"] { flex: none; }
+/* Swatch de fond de la scène (poussé en haut à droite par .spacer) : jamais
+   écrasé par le flex de la barre (flex:none + toujours CARRÉ, aspect-ratio 1),
+   taille tactile confortable sur mobile. */
+#menubar input[type="color"] {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
 
 /* Cliquer-glisser souris pour les barres qui débordent horizontalement — voir
    util/dragScroll.js (nécessaire sur mobile quand une souris est connectée :
@@ -389,12 +408,80 @@ html, body {
   .tool-btn { width: 42px; height: 42px; }
   .tool-btn svg { width: 21px; height: 21px; }
 }
-.tool-color-row { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.tool-color-row input[type="color"] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--border); background: none; cursor: pointer; }
+.tool-color-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.tool-color-row input[type="color"] { width: 30px; height: 30px; aspect-ratio: 1; padding: 0; border: 1px solid var(--border); background: none; cursor: pointer; }
 /* Bouton « transparent » (∅) dans le panneau propriétés, à côté du sélecteur
    de couleur de la forme (demande user : PAS dans la barre d'outils gauche) */
 .no-color-btn { width: 20px; height: 20px; padding: 0; flex: none; }
 .no-color-btn svg { width: 14px; height: 14px; }
+
+/* ---------- Panneau palette de couleurs (src/ui/colorPalette.js) ----------
+   Remplace le nuancier natif <input type=color> dont le champ hex
+   « personnalisé » s'affiche en vertical sur mobile. Swatches carrés organisés
+   (classiques / clair-obscur gris soulagés / pantone) + champ hex éditable
+   en horizontal en dessous + nuancier système. */
+.palette-btn { flex: none; }
+.color-panel {
+  position: fixed;
+  z-index: 10000;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  padding: 8px;
+  max-height: min(430px, calc(100vh - 16px));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cp-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+.cp-grid { display: grid; grid-template-columns: repeat(6, 30px); gap: 4px; }
+.cp-swatch {
+  width: 30px;
+  height: 30px;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+}
+.cp-swatch:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cp-swatch.current { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: inset 0 0 0 2px var(--bg-1); }
+.cp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--border); padding-top: 6px; }
+.cp-hex {
+  width: 84px;
+  flex: none;
+  font-family: monospace;
+  font-size: 12px;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px 6px;
+}
+.cp-hex.invalid { border-color: var(--danger); }
+.cp-sys-btn {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.cp-sys-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (pointer: coarse), (max-width: 1024px) {
+  .cp-grid { grid-template-columns: repeat(6, 34px); }
+  .cp-swatch { width: 34px; height: 34px; }
+  .tool-color-row input[type="color"] { width: 36px; height: 36px; }
+  #menubar input[type="color"] { width: 40px; height: 40px; }
+  /* Mobile : le champ hex « personnalisé » passe en dessous, en horizontal,
+     jamais en vertical caractère par caractère */
+  .cp-actions { flex-direction: row; flex-wrap: wrap; }
+  .cp-hex { flex: 1 1 100%; width: auto; font-size: 14px; padding: 6px 8px; }
+  .cp-sys-btn { flex: 1 1 auto; font-size: 12px; padding: 6px 10px; }
+}
 .tool-color-row input[type="range"] { width: 100px; cursor: pointer; }
 .tool-color-row select { padding: 2px 4px; border: 1px solid var(--border); background: var(--bg-1); color: var(--text); cursor: pointer; }
 
@@ -402,27 +489,51 @@ html, body {
 #stage-wrap {
   background: #e9dfc2;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: auto;
+  overflow: hidden;
   position: relative;
+}
+/* Hors plein écran, c'est #stage-scroll qui scrolle : la feuille entière
+   (#stage-container) déborde alors de la zone grise et les scrollbars H/V
+   couvrent TOUT le cadre (et pas seulement son contenu). Centrage « sûr »
+   par margin:auto sur la feuille (et non justify-content:center ici) :
+   quand elle déborde, les marges tombent à 0 et tous les coins restent
+   atteignables au scroll. */
+#stage-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  scrollbar-width: thin;
 }
 #stage-container {
+  /* Taille naturelle de la feuille (canvas) : elle peut dépasser de la zone
+     et être déplacée entière par le pan (outil main, transform — voir
+     Stage.js applyPanTransform). En plein écran (natif ou repli CSS),
+     l'élément couvre l'écran et scrolle en interne. */
+  margin: auto;
+  flex: none;
+  display: flex;
   background: #ffffff;
   box-shadow: 0 0 0 1px var(--text), 0 8px 24px var(--stage-shadow);
-  /* Un doigt qui dessine ne doit jamais faire défiler/zoomer la page — tout
-     le geste tactile revient à Konva (mousedown/touchstart déjà gérés dans
-     Stage.js). */
-  touch-action: none;
   position: relative;
 }
-/* Ne porte le translate du pan (outil main) qu'EN PLEIN ÉCRAN : la feuille
-   UA impose transform:none !important à l'élément fullscreen — le déplacement
-   s'applique alors à ce wrapper interne (voir Stage.js applyPanTransform).
-   Hors plein écran, c'est #stage-container (la page entière) qui est
-   translaté et ce wrapper reste à l'identité. */
+#stage-container:fullscreen,
+#stage-container.fs-css-active {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+/* Wrapper du canvas Konva dans #stage-container. Hors plein écran, c'est
+   #stage-container (la feuille entière) que le pan translate ; en plein
+   écran, la feuille UA interdit le transform sur l'élément fullscreen et le
+   pan scrolle le conteneur (voir Stage.js applyPanTransform / activeScroller).
+   Un doigt qui dessine ne doit jamais faire défiler/zoomer la page — tout le
+   geste tactile revient à Konva (mousedown/touchstart déjà gérés). */
 .stage-pan-layer {
   position: relative;
+  margin: auto;
+  flex: none;
+  touch-action: none;
 }
 /* Bouton carré de plein écran posé sur la feuille, en haut à droite. */
 .stage-fullscreen-btn {
@@ -616,6 +727,42 @@ body.fs-css .fs-css-active {
   flex-direction: column;
   min-height: 0;
 }
+/* Bascule gauche/droite du panneau (pref 'sidebarSide') : la grille réordonne
+   les colonnes — toolbar | sidebar | resizer | scène. */
+/* grid-row: 1 explicite : sinon le placement auto de la grille, après avoir
+   posé la scène en colonne 4, fait passer le curseur à la ligne suivante et
+   le resizer/la sidebar tombent dans des lignes implicites (panneau écrasé
+   en bas). */
+#main.sidebar-left #toolbar { grid-column: 1; grid-row: 1; }
+#main.sidebar-left #sidebar { grid-column: 2; grid-row: 1; border-left: none; border-right: 1px solid var(--border); }
+#main.sidebar-left #sidebar-resizer { grid-column: 3; grid-row: 1; }
+#main.sidebar-left #stage-wrap { grid-column: 4; grid-row: 1; }
+/* Header au-dessus du panneau : bouton de bascule < | > */
+#sidebar-header {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+#sidebar-header button {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  cursor: pointer;
+  width: 24px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#sidebar-header button:hover { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+#sidebar-header button svg { width: 14px; height: 14px; }
+/* En mode tiroir (écran étroit), le panneau flotte par-dessus : le côté n'a
+   pas de sens, on masque le bouton de bascule. */
+#sidebar.overlay-mode #sidebar-header { display: none; }
 .panel {
   display: flex;
   flex-direction: column;
@@ -701,7 +848,7 @@ body.fs-css .fs-css-active {
   padding: 4px;
   width: 0;
 }
-.prop-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--border); background: none; cursor: pointer; }
+.prop-row input[type="color"] { width: 32px; height: 32px; aspect-ratio: 1; flex: none; padding: 0; border: 1px solid var(--border); background: none; cursor: pointer; }
 .prop-row select { flex: 1; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); border-radius: 3px; padding: 3px; }
 .prop-row-textarea { align-items: flex-start; }
 .prop-row-textarea label { padding-top: 4px; }
@@ -811,6 +958,12 @@ body.fs-css .fs-css-active {
 }
 #timeline.collapsed { height: auto; }
 #timeline.collapsed .tl-body { display: none; }
+/* Colonne des calques escamotée (bouton panelLeft de la toolbar) : header +
+   options masqués, les pistes prennent toute la largeur. Sélecteur avec id =
+   prioritaire sur les grid-template-columns des media queries. */
+#timeline.layers-hidden .tl-header,
+#timeline.layers-hidden .tl-layers { display: none; }
+#timeline.layers-hidden .tl-body { grid-template-columns: 0 1fr; }
 .tl-toolbar {
   flex: none;
   display: flex;
@@ -840,7 +993,10 @@ body.fs-css .fs-css-active {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 160px 1fr;
+  /* Colonne des noms de calques élargie : les 6 mini-boutons d'options
+     (œil, masque, masqué, guide, guidé, cadenas) prennent ~132px, il reste
+     ~88px pour le nom (160px avant = ~28px, illisible). */
+  grid-template-columns: 220px 1fr;
   grid-template-rows: 20px 1fr;
   overflow: hidden;
 }
@@ -1008,6 +1164,14 @@ body.fs-css .fs-css-active {
   background: var(--accent);
   box-shadow: 0 0 0 1px rgba(253, 246, 227, 0.45);
 }
+/* Pastille de la clé caméra = easing du tween qui la quitte : orange = linéaire
+   (défaut), puis une couleur Solarized par easing (voir nextCameraEasing). */
+.tl-frame-cell.tl-camera-cell.camera-key.easing-easeIn::after { background: #b58900; }
+.tl-frame-cell.tl-camera-cell.camera-key.easing-easeOut::after { background: #2aa198; }
+.tl-frame-cell.tl-camera-cell.camera-key.easing-easeInOut::after { background: #6c71c4; }
+/* Lecture de l'état caméra courant (zoom) + bouton "+" dans la ligne caméra */
+.tl-camera-row .cam-state { margin-left: auto; font-size: 11px; color: #93a1a1; padding: 0 4px; user-select: none; }
+.tl-camera-row .cam-add { color: var(--accent); }
 
 .frame-script-badge {
   position: absolute;
@@ -1073,11 +1237,13 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
   .tl-layer-row .mini-btn { width: 26px; }
   .tl-layer-row, .tl-track-row { height: 34px; }
   .tl-header button { width: 30px; height: 30px; }
+  /* 6 mini-btn × 26px + gaps + padding ≈ 192px fixes : 250px laisse ~58px au nom */
+  .tl-body { grid-template-columns: 250px 1fr; }
   .prop-row input[type="number"], .prop-row input[type="text"], .prop-row select {
     padding: 8px;
     font-size: 13px;
   }
-  .prop-row input[type="color"] { width: 34px; height: 28px; }
+  .prop-row input[type="color"] { width: 40px; height: 40px; }
 }
 
 /* ---------- Téléphone (< 640px) : optimisation maximale ---------- */
@@ -1126,6 +1292,8 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
   .tl-layer-row, .tl-track-row { height: 38px; }
   .tl-frame-cell { width: 18px; }
   .tl-ruler .cell { width: 18px; }
+  /* Colonne des noms de calques : compromis écran étroit (mini-btn 26px si tactile) */
+  .tl-body { grid-template-columns: 240px 1fr; }
   
   /* Bouton plein écran de la scène */
   .stage-fullscreen-btn { 
@@ -1138,7 +1306,8 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
     padding: 10px;
     font-size: 14px;
   }
-  .prop-row input[type="color"] { width: 38px; height: 32px; }
+  .prop-row input[type="color"] { width: 44px; height: 44px; }
+  #menubar input[type="color"] { width: 44px; height: 44px; }
   .prop-row label { width: 80px; font-size: 12px; }
   
   /* Scripts : onglets plus grands */
@@ -1284,3 +1453,118 @@ button.icon-btn:disabled { opacity: 0.4; cursor: default; }
 }
 #stage-wrap.minimized #stage-placeholder { display: flex; }
 #stage-wrap.minimized #stage-container { visibility: hidden; }
+
+/* --- Boîte « Scène courante » (accordéon par calques) dans les panneaux --- */
+.scene-tree {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.scene-tree-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.st-layer {
+  margin: 2px 0;
+}
+.st-layer summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  padding: 3px 4px;
+  border-radius: 4px;
+  user-select: none;
+}
+.st-layer summary:hover { background: var(--bg-2); }
+.st-layer summary.active { color: var(--accent); }
+.st-el {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 2px 4px 2px 18px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-el:hover { background: var(--bg-2); color: var(--text); }
+.st-el.selected { background: var(--accent-dim); color: var(--text); }
+.st-el.empty { font-style: italic; cursor: default; }
+.st-el.empty:hover { background: none; color: var(--text-dim); }
+
+/* ---- Modal export vidéo WebM (videoExportDialog.js) ---- */
+.vex-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+.vex-dialog {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 340px;
+  max-width: 92vw;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 13px;
+}
+.vex-title {
+  font-weight: 600;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.vex-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.vex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vex-row > span:first-child { color: var(--text-dim); flex-shrink: 0; }
+.vex-inline { display: flex; align-items: center; gap: 6px; }
+.vex-unit { color: var(--text-dim); font-size: 12px; }
+.vex-dialog input[type="number"], .vex-dialog select {
+  background: var(--bg-0);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 13px;
+  width: 90px;
+}
+.vex-dialog select { width: auto; max-width: 220px; }
+.vex-dialog input:focus, .vex-dialog select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.vex-info { color: var(--text-dim); font-size: 12px; padding-top: 2px; }
+.vex-duration { color: var(--accent); font-weight: 600; }
+.vex-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.vex-btn {
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 6px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.vex-btn:hover { background: var(--bg-3); }
+.vex-ok { background: var(--accent); color: #fff; border-color: var(--accent); }
+.vex-ok:hover { filter: brightness(1.1); background: var(--accent); }
+@media (max-width: 640px) {
+  .vex-dialog { min-width: 0; width: 92vw; }
+  .vex-row { flex-wrap: wrap; }
+}

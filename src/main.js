@@ -11,6 +11,7 @@ import { mountMenuBar } from './ui/MenuBar.js';
 import { mountProjectTabs } from './ui/ProjectTabs.js';
 import { createSceneRuntime } from './runtime/sceneRuntime.js';
 import { downloadVideoWebM } from './export/videoExport.js';
+import { showVideoExportDialog } from './ui/videoExportDialog.js';
 import { downloadProjectFolder, loadProjectFromDirectory } from './export/projectExport.js';
 import { getClipState, clearClipStates } from './runtime/clipStates.js';
 import { resolveLayersAtFrame } from './playback/resolve.js';
@@ -372,11 +373,21 @@ const menuBarCtl = mountMenuBar(document.getElementById('menubar'), state, {
     }
   },
   onExportVideo: async () => {
-    // Export WebM de la lecture réelle (caméra, tweens, scripts...) — une passe
-    // frame 0 → frameCount-1, téléchargée en <nom>.webm (voir export/videoExport.js).
+    // Export WebM de la lecture réelle (caméra, tweens, scripts...) — boîte de
+    // dialogue pour régler bitrate / résolution / passes, puis export (voir
+    // export/videoExport.js + ui/videoExportDialog.js).
     try {
+      const prefs = getPref('videoExportPrefs', {});
+      const opts = await showVideoExportDialog(state.doc, prefs);
+      if (!opts) return; // annulé
+      setPref('videoExportPrefs', { bitrateMbps: opts.bitrateMbps, resPreset: opts.resPreset, passes: opts.passes, includeAudio: opts.includeAudio });
       await downloadVideoWebM(state, stage.konvaStage, {
         notify,
+        videoBitsPerSecond: opts.videoBitsPerSecond,
+        width: opts.width,
+        height: opts.height,
+        passes: opts.passes,
+        includeAudio: opts.includeAudio,
         onProgress: (n, total) => { console.log(`[export vidéo] frame ${n}/${total}`); },
       });
     } catch (err) {
@@ -692,8 +703,9 @@ function loop(time) {
     sceneRuntime.onFrame(state.currentFrame);
     sceneRuntime.runFrameScripts(state.currentFrame);
     // Piste audio : à chaque image atteinte pendant la lecture (scène racine
-    // seulement), on joue les sons posés sur cette image.
-    if (!state.editPath.length) playFrameSounds(state.doc, state.currentFrame);
+    // seulement), on joue les sons posés sur cette image. Si un export vidéo
+    // est en cours avec audio, on route aussi vers le MediaRecorder.
+    if (!state.editPath.length) playFrameSounds(state.doc, state.currentFrame, state.videoAudioCtx || null, state.videoMediaDest || null);
     // Re-vérifier state.playing : un script racine peut appeler Scene.stop()
     // ce qui met state.playing = false. Dans ce cas on rend l'image courante
     // (pour refléter l'arrêt) mais on n'avance plus les clips ni la timeline.
