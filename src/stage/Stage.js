@@ -672,7 +672,22 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
             if (weights.length > 0) {
               // Appliquer la transformation
               const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);
-              deformedEl.points[i] = { ...point, x: deformed.x, y: deformed.y };
+              const newPoint = { ...point, x: deformed.x, y: deformed.y };
+              // Déformer aussi les poignées Bézier : le bout de chaque poignée
+              // est un point du champ de déformation (mêmes poids que l'ancre,
+              // pour éviter les sauts quand le bout croise une frontière
+              // d'influence). cOut/cIn restent des vecteurs relatifs à l'ancre.
+              if (point.cOut) {
+                const tip = { x: point.x + point.cOut.x, y: point.y + point.cOut.y };
+                const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
+                newPoint.cOut = { x: dt.x - deformed.x, y: dt.y - deformed.y };
+              }
+              if (point.cIn) {
+                const tip = { x: point.x + point.cIn.x, y: point.y + point.cIn.y };
+                const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
+                newPoint.cIn = { x: dt.x - deformed.x, y: dt.y - deformed.y };
+              }
+              deformedEl.points[i] = newPoint;
             }
           }
         }
