@@ -206,8 +206,16 @@ export function createBone(props = {}) {
     color: '#4a90d9',
     strokeWidth: 2,
     influenceRadius: 80, // Rayon d'influence en pixels
+    // Pose de repos (à la création) : la déformation applique le DELTA entre la
+    // pose courante et la pose de repos, pour que l'identité soit respectée
+    // quand le bone n'a pas bougé.
+    restX: 0, restY: 0, restRotation: 0,
   };
-  return Object.assign(base, props);
+  const out = Object.assign(base, props);
+  if (props.restX == null) out.restX = out.x;
+  if (props.restY == null) out.restY = out.y;
+  if (props.restRotation == null) out.restRotation = out.rotation;
+  return out;
 }
 
 // Génère un ID unique pour un squelette
@@ -495,36 +503,40 @@ export function clearPointWeights(el, pointIndex) {
   el.pointWeights = el.pointWeights.filter((pw) => pw.pointIndex !== pointIndex);
 }
 
-// Applique la transformation des bones à un point avec des poids
+// Applique la transformation des bones à un point avec des poids.
+// Sémantique : chaque bone contribue par le DELTA entre sa pose courante et
+// sa pose de repos (restX/restY/restRotation posés à la création) :
+//   T(p) = head + R(cur) · R(rest)^-1 · (p - headRest)
+// Au repos T = identité (le point ne bouge pas quand le bone n'a pas bougé).
 export function applyBoneTransformToPoint(point, bones, weights) {
   if (weights.length === 0) return { x: point.x, y: point.y };
-  
+
   let finalX = 0, finalY = 0;
-  
+
   for (const w of weights) {
     const bone = bones.find((b) => b.id === w.boneId);
     if (!bone) continue;
-    
-    // Calculer la matrice de transformation du bone (position + rotation)
-    const angleRad = bone.rotation * Math.PI / 180;
-    const cosA = Math.cos(angleRad);
-    const sinA = Math.sin(angleRad);
-    
-    // Position locale du point par rapport au bone (tête du bone = origine)
-    // Pour l'instant, on utilise la position absolue du point
-    // Dans une version plus avancée, on stocke la position locale
-    
-    // Appliquer la transformation du bone
-    // Rotation : (x * cos - y * sin, x * sin + y * cos)
-    // Translation : + bone.x, bone.y
-    const transformedX = bone.x + point.x * cosA - point.y * sinA;
-    const transformedY = bone.y + point.x * sinA + point.y * cosA;
-    
-    // Pondérer par le poids
+
+    const restX = bone.restX != null ? bone.restX : bone.x;
+    const restY = bone.restY != null ? bone.restY : bone.y;
+    const restRot = bone.restRotation != null ? bone.restRotation : bone.rotation;
+
+    // Vecteur du point depuis la tête de repos du bone
+    const lx = point.x - restX;
+    const ly = point.y - restY;
+
+    // Rotation relative : R(cur) · R(rest)^-1 = R(cur - rest)
+    const rel = (bone.rotation - restRot) * Math.PI / 180;
+    const cosA = Math.cos(rel);
+    const sinA = Math.sin(rel);
+
+    const transformedX = bone.x + lx * cosA - ly * sinA;
+    const transformedY = bone.y + lx * sinA + ly * cosA;
+
     finalX += transformedX * w.weight;
     finalY += transformedY * w.weight;
   }
-  
+
   return { x: finalX, y: finalY };
 }
 

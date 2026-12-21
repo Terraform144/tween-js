@@ -431,10 +431,14 @@ function _boneApplyTransform(point, bones, weights) {
   for (const w of weights) {
     const bone = bones.find((b) => b.id === w.boneId);
     if (!bone) continue;
-    const a = bone.rotation * Math.PI / 180;
-    const c = Math.cos(a), s = Math.sin(a);
-    fx += (bone.x + point.x * c - point.y * s) * w.weight;
-    fy += (bone.y + point.x * s + point.y * c) * w.weight;
+    const restX = bone.restX != null ? bone.restX : bone.x;
+    const restY = bone.restY != null ? bone.restY : bone.y;
+    const restRot = bone.restRotation != null ? bone.restRotation : bone.rotation;
+    const lx = point.x - restX, ly = point.y - restY;
+    const rel = (bone.rotation - restRot) * Math.PI / 180;
+    const c = Math.cos(rel), s = Math.sin(rel);
+    fx += (bone.x + lx * c - ly * s) * w.weight;
+    fy += (bone.y + lx * s + ly * c) * w.weight;
   }
   return { x: fx, y: fy };
 }
@@ -497,19 +501,23 @@ function _applySkinningRuntime(el, allBones) {
   }
   if (!bonesToUse.length) return el;
   const d = JSON.parse(JSON.stringify(el));
+  // Points du modèle relatifs à (el.x, el.y), bones en coordonnées scène
+  // absolues : on déforme en absolu puis on relocalise.
+  const ox = d.x || 0, oy = d.y || 0;
+  const abs = d.points.map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
   const allW = [];
-  for (let i = 0; i < d.points.length; i++) {
-    allW.push(_bonePointWeightOverride(d, i) || _boneWeightsForPoint(d.points[i], bonesToUse));
+  for (let i = 0; i < abs.length; i++) {
+    allW.push(_bonePointWeightOverride(d, i) || _boneWeightsForPoint(abs[i], bonesToUse));
   }
   const sm = d.smoothWeights === false ? allW : _boneSmoothWeights(allW);
-  for (let i = 0; i < d.points.length; i++) {
-    const p = d.points[i];
+  for (let i = 0; i < abs.length; i++) {
+    const p = abs[i];
     const w = sm[i];
     if (!w.length) continue;
     const def = _boneApplyTransform(p, bonesToUse, w);
-    const np = { ...p, x: def.x, y: def.y };
-    if (p.cOut) { const t = _boneApplyTransform({ x: p.x + p.cOut.x, y: p.y + p.cOut.y }, bonesToUse, w); np.cOut = { x: t.x - def.x, y: t.y - def.y }; }
-    if (p.cIn) { const t = _boneApplyTransform({ x: p.x + p.cIn.x, y: p.y + p.cIn.y }, bonesToUse, w); np.cIn = { x: t.x - def.x, y: t.y - def.y }; }
+    const np = { ...d.points[i], x: def.x - ox, y: def.y - oy };
+    if (d.points[i].cOut) { const t = _boneApplyTransform({ x: p.x + d.points[i].cOut.x, y: p.y + d.points[i].cOut.y }, bonesToUse, w); np.cOut = { x: t.x - def.x, y: t.y - def.y }; }
+    if (d.points[i].cIn) { const t = _boneApplyTransform({ x: p.x + d.points[i].cIn.x, y: p.y + d.points[i].cIn.y }, bonesToUse, w); np.cIn = { x: t.x - def.x, y: t.y - def.y }; }
     if (d.smoothHandles !== false && np.smooth) _boneEnforceSymmetry(np);
     d.points[i] = np;
   }

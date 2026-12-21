@@ -634,27 +634,32 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
       }
     }
     if (bonesToUse.length === 0) return el;
+    // Les points du modèle sont RELATIFS à (el.x, el.y) ; les bones vivent en
+    // coordonnées scène ABSOLUES. On déforme en espace absolu (poids et
+    // transformée), puis on relocalise pour stocker des points relatifs.
+    const ox = deformedEl.x || 0, oy = deformedEl.y || 0;
+    const absPoints = deformedEl.points.map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
     // Poids par point (override manuel prioritaire), puis lissage le long de la courbe
     const allWeights = [];
-    for (let i = 0; i < deformedEl.points.length; i++) {
-      allWeights.push(getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(deformedEl.points[i], bonesToUse));
+    for (let i = 0; i < absPoints.length; i++) {
+      allWeights.push(getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(absPoints[i], bonesToUse));
     }
     const smoothed = deformedEl.smoothWeights === false ? allWeights : smoothWeightsAlongCurve(allWeights);
-    for (let i = 0; i < deformedEl.points.length; i++) {
-      const point = deformedEl.points[i];
+    for (let i = 0; i < absPoints.length; i++) {
+      const point = absPoints[i];
       const weights = smoothed[i];
       if (weights.length === 0) continue;
       const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);
-      const newPoint = { ...point, x: deformed.x, y: deformed.y };
+      const newPoint = { ...deformedEl.points[i], x: deformed.x - ox, y: deformed.y - oy };
       // Poignées Bézier : le bout de chaque poignée est un point du champ de
       // déformation (mêmes poids que l'ancre) ; cOut/cIn restent relatifs.
-      if (point.cOut) {
-        const tip = { x: point.x + point.cOut.x, y: point.y + point.cOut.y };
+      if (deformedEl.points[i].cOut) {
+        const tip = { x: point.x + deformedEl.points[i].cOut.x, y: point.y + deformedEl.points[i].cOut.y };
         const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
         newPoint.cOut = { x: dt.x - deformed.x, y: dt.y - deformed.y };
       }
-      if (point.cIn) {
-        const tip = { x: point.x + point.cIn.x, y: point.y + point.cIn.y };
+      if (deformedEl.points[i].cIn) {
+        const tip = { x: point.x + deformedEl.points[i].cIn.x, y: point.y + deformedEl.points[i].cIn.y };
         const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
         newPoint.cIn = { x: dt.x - deformed.x, y: dt.y - deformed.y };
       }
