@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe } from '../core/model.js';
+import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe, enforceHandleSymmetry } from '../core/model.js';
 import { onionFrames, tintElementForOnion } from '../core/onionSkin.js';
 import { computeMaskOwner, computeMaskChain, hasMasks } from '../core/mask.js';
 import { elementLocalBoxKonva, gradientPoint } from '../core/gradient.js';
@@ -686,6 +686,11 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
                 const tip = { x: point.x + point.cIn.x, y: point.y + point.cIn.y };
                 const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
                 newPoint.cIn = { x: dt.x - deformed.x, y: dt.y - deformed.y };
+              }
+              // Contrainte de symétrie des poignées (comme Animate) :
+              // el.smoothHandles (défaut true) + point.smooth -> cIn/cOut en miroir
+              if (deformedEl.smoothHandles !== false && newPoint.smooth) {
+                enforceHandleSymmetry(newPoint);
               }
               deformedEl.points[i] = newPoint;
             }

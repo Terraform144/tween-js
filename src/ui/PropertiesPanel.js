@@ -681,6 +681,17 @@ export function mountPropertiesPanel(container, state) {
               mutateSelectedElement((e) => (e.boneId = null));
             }
           });
+          // Contrainte de symétrie des poignées après déformation (points lisses)
+          const shRow = document.createElement('div');
+          shRow.className = 'prop-row';
+          const shLabel = document.createElement('label');
+          shLabel.textContent = 'Poignées miroir';
+          const shCb = document.createElement('input');
+          shCb.type = 'checkbox';
+          shCb.checked = el.smoothHandles !== false;
+          shCb.addEventListener('change', () => mutateSelectedElement((e) => (e.smoothHandles = shCb.checked)));
+          shRow.append(shLabel, shCb);
+          body.appendChild(shRow);
         }
       }
     } else if (el.kind === 'instance') {

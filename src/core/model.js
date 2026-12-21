@@ -97,6 +97,7 @@ export function createShape(shapeType, props = {}) {
     text: '', fontSize: 24, fontFamily: 'Arial', align: 'center', lineHeight: 1.2,
     skeletonId: null, // ID du squelette qui influence cette forme
     boneId: null, // Gardé pour rétrocompatibilité, mais skeletonId est prioritaire
+    smoothHandles: true, // contraindre cIn/cOut en miroir après déformation par les bones
   };
   return Object.assign(base, props);
 }
@@ -107,6 +108,25 @@ export function createShape(shapeType, props = {}) {
 // sous-sélection déplace cIn et cOut en miroir l'un de l'autre.
 export function createPathPoint(x, y, { cIn = null, cOut = null, smooth = false } = {}) {
   return { x, y, cIn, cOut, smooth };
+}
+
+// Contraindre cIn/cOut en miroir parfait (point lisse) : direction opposée,
+// longueur moyenne des deux poignées — comme Animate CC après déformation.
+export function enforceHandleSymmetry(point) {
+  if (!point.smooth || !point.cIn || !point.cOut) return point;
+  const lenIn = Math.hypot(point.cIn.x, point.cIn.y);
+  const lenOut = Math.hypot(point.cOut.x, point.cOut.y);
+  const avg = (lenIn + lenOut) / 2;
+  if (avg === 0) {
+    point.cIn = { x: 0, y: 0 };
+    point.cOut = { x: 0, y: 0 };
+    return point;
+  }
+  // Direction de cOut, miroir pour cIn
+  const ux = point.cOut.x / lenOut, uy = point.cOut.y / lenOut;
+  point.cOut = { x: ux * avg, y: uy * avg };
+  point.cIn = { x: -ux * avg, y: -uy * avg };
+  return point;
 }
 
 export function createInstance(symbolId, props = {}) {
