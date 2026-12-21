@@ -612,6 +612,60 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
     return node;
   }
 
+  // Skinning (bones) : déforme un path/line skinné (clone) — ancres + poignées
+  // cIn/cOut — depuis les bones de la frame. Utilisé par renderInto (contenu
+  // courant) ET renderOnionInto (fantômes peau d'oignon).
+  function applySkinningToElement(el, allBones, kf) {
+    const hasSkeleton = el.skeletonId && allBones.some((b) => b.skeletonId === el.skeletonId);
+    const hasBoneId = el.boneId && allBones.some((b) => b.id === el.boneId);
+    if (el.kind !== 'shape' || (el.shapeType !== 'path' && el.shapeType !== 'line') || (!hasSkeleton && !hasBoneId)) {
+      return el;
+    }
+    // Cloner l'élément pour ne pas modifier l'original
+    const deformedEl = JSON.parse(JSON.stringify(el));
+    let bonesToUse = allBones;
+    if (hasSkeleton) {
+      bonesToUse = allBones.filter((b) => b.skeletonId === el.skeletonId);
+    } else if (hasBoneId) {
+      const rootBone = allBones.find((b) => b.id === el.boneId);
+      if (rootBone) {
+        bonesToUse = [rootBone];
+        if (kf) bonesToUse.push(...getAllChildBones(kf, rootBone.id));
+      }
+    }
+    if (bonesToUse.length === 0) return el;
+    // Poids par point (override manuel prioritaire), puis lissage le long de la courbe
+    const allWeights = [];
+    for (let i = 0; i < deformedEl.points.length; i++) {
+      allWeights.push(getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(deformedEl.points[i], bonesToUse));
+    }
+    const smoothed = deformedEl.smoothWeights === false ? allWeights : smoothWeightsAlongCurve(allWeights);
+    for (let i = 0; i < deformedEl.points.length; i++) {
+      const point = deformedEl.points[i];
+      const weights = smoothed[i];
+      if (weights.length === 0) continue;
+      const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);
+      const newPoint = { ...point, x: deformed.x, y: deformed.y };
+      // Poignées Bézier : le bout de chaque poignée est un point du champ de
+      // déformation (mêmes poids que l'ancre) ; cOut/cIn restent relatifs.
+      if (point.cOut) {
+        const tip = { x: point.x + point.cOut.x, y: point.y + point.cOut.y };
+        const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
+        newPoint.cOut = { x: dt.x - deformed.x, y: dt.y - deformed.y };
+      }
+      if (point.cIn) {
+        const tip = { x: point.x + point.cIn.x, y: point.y + point.cIn.y };
+        const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
+        newPoint.cIn = { x: dt.x - deformed.x, y: dt.y - deformed.y };
+      }
+      if (deformedEl.smoothHandles !== false && newPoint.smooth) {
+        enforceHandleSymmetry(newPoint);
+      }
+      deformedEl.points[i] = newPoint;
+    }
+    return deformedEl;
+  }
+
   // depth 0 = contenu directement éditable dans le contexte courant (scène
   // racine ou symbole en cours d'édition). En profondeur > 0 (contenu d'une
   // instance imbriquée), les objets restent visibles mais non interactifs :
@@ -634,75 +688,14 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
     const elements = resolveLayersAtFrame(layers, frameIndex, { includeGuides: !state.playing });
     // Collecter tous les bones de cette frame pour le skinning
     const allBones = elements.filter((el) => el.kind === 'bone');
+    // Keyframe active (pour la rétrocompat boneId -> enfants) : 1re kf trouvée
+    const activeKf = allBones.length
+      ? (layers.map((l) => getActiveKeyframe(l, frameIndex)).find(Boolean) || null)
+      : null;
     
     for (const el of elements) {
       // Appliquer la déformation aux paths si un squelette leur est assigné
-      let deformedEl = el;
-      
-      // Vérifier si l'élément a un skeletonId ou un boneId (rétrocompatibilité)
-      const hasSkeleton = el.skeletonId && allBones.some((b) => b.skeletonId === el.skeletonId);
-      const hasBoneId = el.boneId && allBones.some((b) => b.id === el.boneId);
-      
-      if (el.kind === 'shape' && (el.shapeType === 'path' || el.shapeType === 'line') && (hasSkeleton || hasBoneId)) {
-        // Cloner l'élément pour ne pas modifier l'original
-        deformedEl = JSON.parse(JSON.stringify(el));
-        
-        // Obtenir les bones à considérer
-        let bonesToUse = allBones;
-        if (hasSkeleton) {
-          // Utiliser tous les bones du squelette
-          bonesToUse = allBones.filter((b) => b.skeletonId === el.skeletonId);
-        } else if (hasBoneId) {
-          // Rétrocompatibilité : utiliser le bone unique + ses enfants
-          const rootBone = allBones.find((b) => b.id === el.boneId);
-          if (rootBone) {
-            // Trouver tous les bones enfants récursivement
-            bonesToUse = [rootBone];
-            const allChildren = getAllChildBones(kf, rootBone.id);
-            // Ajouter tous les descendants r�cursivement
-            bonesToUse.push(...allChildren);
-          }
-        }
-        
-        if (bonesToUse.length > 0) {
-          // Calculer les poids pour chaque point (override manuel prioritaire)
-          const allWeights = [];
-          for (let i = 0; i < deformedEl.points.length; i++) {
-            allWeights.push(getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(deformedEl.points[i], bonesToUse));
-          }
-          // Lissage du poids le long de la courbe (évite les cassures visuelles)
-          const smoothed = deformedEl.smoothWeights === false ? allWeights : smoothWeightsAlongCurve(allWeights);
-          for (let i = 0; i < deformedEl.points.length; i++) {
-            const point = deformedEl.points[i];
-            const weights = smoothed[i];
-            if (weights.length > 0) {
-              // Appliquer la transformation
-              const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);
-              const newPoint = { ...point, x: deformed.x, y: deformed.y };
-              // Déformer aussi les poignées Bézier : le bout de chaque poignée
-              // est un point du champ de déformation (mêmes poids que l'ancre,
-              // pour éviter les sauts quand le bout croise une frontière
-              // d'influence). cOut/cIn restent des vecteurs relatifs à l'ancre.
-              if (point.cOut) {
-                const tip = { x: point.x + point.cOut.x, y: point.y + point.cOut.y };
-                const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
-                newPoint.cOut = { x: dt.x - deformed.x, y: dt.y - deformed.y };
-              }
-              if (point.cIn) {
-                const tip = { x: point.x + point.cIn.x, y: point.y + point.cIn.y };
-                const dt = applyBoneTransformToPoint(tip, bonesToUse, weights);
-                newPoint.cIn = { x: dt.x - deformed.x, y: dt.y - deformed.y };
-              }
-              // Contrainte de symétrie des poignées (comme Animate) :
-              // el.smoothHandles (défaut true) + point.smooth -> cIn/cOut en miroir
-              if (deformedEl.smoothHandles !== false && newPoint.smooth) {
-                enforceHandleSymmetry(newPoint);
-              }
-              deformedEl.points[i] = newPoint;
-            }
-          }
-        }
-      }
+      const deformedEl = applySkinningToElement(el, allBones, activeKf);
       
       const node = buildNode(deformedEl);
       parent.add(node);
@@ -874,8 +867,12 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
   // v1 : pas de skinning (déformation par bones) appliqué aux fantômes.
   function renderOnionInto(parent, layers, frameIndex, tint, alpha, depth = 0) {
     const elements = resolveLayersAtFrame(layers, frameIndex);
+    // Fantômes des formes skinnées : déformer avec les bones de la frame fantôme
+    const onionBones = elements.filter((el) => el.kind === 'bone');
+    const onionKf = layers.map((l) => getActiveKeyframe(l, frameIndex)).find(Boolean) || null;
     for (const el of elements) {
-      const node = buildNode(tintElementForOnion(el, tint, alpha));
+      const skinned = onionBones.length ? applySkinningToElement(el, onionBones, onionKf) : el;
+      const node = buildNode(tintElementForOnion(skinned, tint, alpha));
       node.listening(false);
       parent.add(node);
       if (el.kind === 'instance') {
