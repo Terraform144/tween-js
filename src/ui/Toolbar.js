@@ -1,6 +1,7 @@
 import { notify } from '../state.js';
 import { ICONS } from './icons.js';
 import { attachColorPalette } from './colorPalette.js';
+import { ENABLE_BONES } from '../config.js';
 
 const TOOLS = [
   { id: 'select', icon: 'select', title: 'Sélection (V)' },
@@ -16,7 +17,18 @@ const TOOLS = [
   { id: 'text', icon: 'text', title: 'Texte (T)' },
 ];
 
+if (ENABLE_BONES) {
+  TOOLS.push(
+    { id: 'bone', icon: 'bone', title: 'Os — tirer un segment pour créer un bone (N)' },
+    { id: 'boneChain', icon: 'boneChain', title: 'Chaîne d\'os — cliquer les articulations pour créer un squelette (H)' },
+  );
+}
+
 const SHORTCUTS = { v: 'select', a: 'subselect', q: 'rotate', c: 'camera', w: 'mesh', r: 'rect', o: 'ellipse', l: 'line', b: 'brush', p: 'pen', t: 'text' };
+if (ENABLE_BONES) {
+  SHORTCUTS.n = 'bone';
+  SHORTCUTS.h = 'boneChain';
+}
 
 export function mountToolbar(container, state, { onDelete } = {}) {
   container.innerHTML = '';

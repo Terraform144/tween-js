@@ -56,6 +56,8 @@ export const ICONS = {
   moon: svg('<path d="M20 13.5A8 8 0 0 1 10.5 4 7.5 7.5 0 1 0 20 13.5z"/>'),
   undo: svg('<path d="M7 8H16a5 5 0 0 1 0 10h-3"/><path d="M7 8l4-4M7 8l4 4"/>'),
   redo: svg('<path d="M17 8H8a5 5 0 0 0 0 10h3"/><path d="M17 8l-4-4M17 8l-4 4"/>'),
+  bone: svg('<line x1="6" y1="18" x2="18" y2="6"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
+  boneChain: svg('<path d="M5 19 10 14 14 10 19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="10" cy="14" r="1.6"/><circle cx="14" cy="10" r="1.6"/><circle cx="19" cy="5" r="1.8"/>'),
   movieclip: svg('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M9.5 9l6 3.5-6 3.5Z" fill="currentColor" stroke="none"/>'),
   graphic: svg('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 16 8.5 10 12.5 14l2.3-2.3 5.2 5.2"/><circle cx="9" cy="8.5" r="1.2" fill="currentColor" stroke="none"/>'),
   newDoc: svg('<path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4"/>'),
