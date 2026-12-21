@@ -394,6 +394,128 @@ function tracePath(ctx, points, closed) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Skinning (bones) — copies autonomes de core/model.js + Stage.js renderInto.
+// Déforme les ancres ET les poignées Bézier (cIn/cOut) des path/line skinnés.
+// ---------------------------------------------------------------------------
+function _bonePerpDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.sqrt((px - x1) * (px - x1) + (py - y1) * (py - y1));
+  const t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  const qx = x1 + t * dx, qy = y1 + t * dy;
+  return Math.sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+}
+
+function _boneWeightsForPoint(point, bones) {
+  const weights = [];
+  for (const bone of bones) {
+    const headX = bone.x, headY = bone.y;
+    const tailX = bone.x + bone.length * Math.cos(bone.rotation * Math.PI / 180);
+    const tailY = bone.y + bone.length * Math.sin(bone.rotation * Math.PI / 180);
+    const dist = _bonePerpDist(point.x, point.y, headX, headY, tailX, tailY);
+    if (dist > bone.influenceRadius) continue;
+    const nd = dist / bone.influenceRadius;
+    const weight = 1 - nd * nd;
+    if (weight > 0) weights.push({ boneId: bone.id, weight });
+  }
+  if (!weights.length) return [];
+  const total = weights.reduce((s, w) => s + w.weight, 0);
+  if (total > 0) for (const w of weights) w.weight /= total;
+  return weights;
+}
+
+function _boneApplyTransform(point, bones, weights) {
+  if (!weights.length) return { x: point.x, y: point.y };
+  let fx = 0, fy = 0;
+  for (const w of weights) {
+    const bone = bones.find((b) => b.id === w.boneId);
+    if (!bone) continue;
+    const a = bone.rotation * Math.PI / 180;
+    const c = Math.cos(a), s = Math.sin(a);
+    fx += (bone.x + point.x * c - point.y * s) * w.weight;
+    fy += (bone.y + point.x * s + point.y * c) * w.weight;
+  }
+  return { x: fx, y: fy };
+}
+
+function _bonePointWeightOverride(el, pointIndex) {
+  if (!el.pointWeights) return null;
+  const entries = el.pointWeights.filter((pw) => pw.pointIndex === pointIndex);
+  if (!entries.length) return null;
+  const total = entries.reduce((s, e) => s + e.weight, 0);
+  if (total <= 0) return null;
+  return entries.map((e) => ({ boneId: e.boneId, weight: e.weight / total }));
+}
+
+function _boneSmoothWeights(weightsPerPoint) {
+  const n = weightsPerPoint.length;
+  if (n < 3) return weightsPerPoint;
+  const boneIds = [...new Set(weightsPerPoint.flat().map((w) => w.boneId))];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const prev = weightsPerPoint[Math.max(0, i - 1)];
+    const next = weightsPerPoint[Math.min(n - 1, i + 1)];
+    const cur = weightsPerPoint[i];
+    const entry = {};
+    for (const bid of boneIds) {
+      const g = (arr) => (arr.find((w) => w.boneId === bid) || { weight: 0 }).weight;
+      let v = (i === 0 ? 0 : 0.25) * g(prev) + 0.5 * g(cur) + (i === n - 1 ? 0 : 0.25) * g(next);
+      if (i === 0) v = 0.5 * g(cur) + 0.5 * g(next);
+      if (i === n - 1) v = 0.5 * g(prev) + 0.5 * g(cur);
+      entry[bid] = v;
+    }
+    const total = Object.values(entry).reduce((s, v) => s + v, 0);
+    if (total <= 0) { out.push(cur); continue; }
+    out.push(Object.entries(entry).map(([boneId, weight]) => ({ boneId, weight: weight / total })));
+  }
+  return out;
+}
+
+function _boneEnforceSymmetry(point) {
+  if (!point.smooth || !point.cIn || !point.cOut) return;
+  const li = Math.hypot(point.cIn.x, point.cIn.y);
+  const lo = Math.hypot(point.cOut.x, point.cOut.y);
+  const avg = (li + lo) / 2;
+  if (avg === 0) { point.cIn = { x: 0, y: 0 }; point.cOut = { x: 0, y: 0 }; return; }
+  const ux = point.cOut.x / lo, uy = point.cOut.y / lo;
+  point.cOut = { x: ux * avg, y: uy * avg };
+  point.cIn = { x: -ux * avg, y: -uy * avg };
+}
+
+// Déforme un élément path/line skinné (clone) : ancres + poignées cIn/cOut.
+function _applySkinningRuntime(el, allBones) {
+  if (el.kind !== 'shape' || (el.shapeType !== 'path' && el.shapeType !== 'line')) return el;
+  const hasSkel = el.skeletonId && allBones.some((b) => b.skeletonId === el.skeletonId);
+  const hasBoneId = el.boneId && allBones.some((b) => b.id === el.boneId);
+  if (!hasSkel && !hasBoneId) return el;
+  let bonesToUse = allBones;
+  if (hasSkel) bonesToUse = allBones.filter((b) => b.skeletonId === el.skeletonId);
+  else {
+    const root = allBones.find((b) => b.id === el.boneId);
+    if (root) bonesToUse = allBones.filter((b) => b.skeletonId === root.skeletonId);
+  }
+  if (!bonesToUse.length) return el;
+  const d = JSON.parse(JSON.stringify(el));
+  const allW = [];
+  for (let i = 0; i < d.points.length; i++) {
+    allW.push(_bonePointWeightOverride(d, i) || _boneWeightsForPoint(d.points[i], bonesToUse));
+  }
+  const sm = d.smoothWeights === false ? allW : _boneSmoothWeights(allW);
+  for (let i = 0; i < d.points.length; i++) {
+    const p = d.points[i];
+    const w = sm[i];
+    if (!w.length) continue;
+    const def = _boneApplyTransform(p, bonesToUse, w);
+    const np = { ...p, x: def.x, y: def.y };
+    if (p.cOut) { const t = _boneApplyTransform({ x: p.x + p.cOut.x, y: p.y + p.cOut.y }, bonesToUse, w); np.cOut = { x: t.x - def.x, y: t.y - def.y }; }
+    if (p.cIn) { const t = _boneApplyTransform({ x: p.x + p.cIn.x, y: p.y + p.cIn.y }, bonesToUse, w); np.cIn = { x: t.x - def.x, y: t.y - def.y }; }
+    if (d.smoothHandles !== false && np.smooth) _boneEnforceSymmetry(np);
+    d.points[i] = np;
+  }
+  return d;
+}
+
 // Motif de hachures (pinceau 'hatch') : canvas 8x8 de lignes diagonales,
 // mis en cache par couleur. 100 % vectoriel (pattern canvas), aucun raster.
 const hatchPatternCacheRt = new Map();
@@ -1020,9 +1142,13 @@ export class MovieClip {
       return els;
     });
     const renderEls = (c, els) => {
+      // Skinning : collecter les bones de la frame et déformer les path/line skinnés
+      const allBones = els.filter((e) => e.kind === 'bone');
       for (const el of els) {
-        if (el.kind === 'instance') this._renderInstance(c, el, frameIndex);
-        else drawShape(c, el, this.data);
+        if (el.kind === 'bone') continue; // les os eux-mêmes ne sont pas dessinés en lecture
+        const toDraw = allBones.length ? _applySkinningRuntime(el, allBones) : el;
+        if (toDraw.kind === 'instance') this._renderInstance(c, toDraw, frameIndex);
+        else drawShape(c, toDraw, this.data);
       }
     };
 
