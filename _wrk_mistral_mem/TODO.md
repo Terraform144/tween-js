@@ -93,4 +93,21 @@ Fonctionnalites transversales :
 
 ---
 
+## 🦴 Branche TweenJS_bones.V.0.1 — Bones déformant des objets Bézier (créée 15/12/2026 depuis workflow.V.0.3)
+
+Contexte : le skinning existe déjà pour les formes `path`/`line` (points d'ancrage déformés par `calculateBoneWeightsForPoint` + `applyBoneTransformToPoint` dans `core/model.js`, branché dans `Stage.js` renderInto). **Il manque la déformation des poignées Bézier (cIn/cOut)** — seules les ancres bougent, les courbes restent droites entre les points. Feature flag `ENABLE_BONES = false` dans `src/config.js`.
+
+- [x] **Activer ENABLE_BONES** — passer le flag à `true` dans `src/config.js`, vérifier que l'outil boneChain réapparaît dans la toolbar et que rien ne casse (régressions E2E à rejouer).
+- [x] **Déformer les poignées cIn/cOut** — dans `Stage.js` renderInto, quand un point a des poignées Bézier (`cIn`/`cOut`), appliquer aussi `applyBoneTransformToPoint` sur chaque poignée (pas seulement sur le point d'ancrage). Le poids du point s'applique à ses poignées.
+- [x] **Contrainte de symétrie des poignées** — option pour garder cIn/cOut symétriques après déformation (miroir par rapport à l'ancre), comme Animate. Champ `el.smoothHandles` ou pref globale.
+- [x] **Poids par point éditables** — panneau Propriétés : pour une forme skinnée, afficher les poids de chaque point (liste ou heatmap overlay) et permettre de les éditer (0..1 par bone du squelette). Stockage : `el.pointWeights = [{pointIndex, boneId, weight}]`.
+- [x] **Lissage du poids le long de la courbe** — interpolation linéaire du poids entre les points d'ancrage pour éviter les cassures visuelles sur les longs tracés (évite les angles durs là où le poids change brutalement).
+- [x] **IK sur la courbe entière** — quand un bone cible est déplacé (IK CCD dans `solveIK`), recalculer les poignées Bézier pour que la courbe suive la nouvelle pose du squelette, pas seulement les ancres.
+- [x] **Runtime exporté** — répercuter la déformation des poignées dans `tweenRuntime.js` (copie autonome de `calculateBoneWeightsForPoint`/`applyBoneTransformToPoint` + gestion cIn/cOut), couvrir HTML/compilé/PNG/objet de jeu.
+- [x] **Onion skin des formes déformées** — les fantômes onion (bleu/rouge) doivent montrer la forme déformée par les bones à chaque frame voisine, pas la forme de base.
+- [x] **Tween + bones combinés** — un élément peut être à la fois tweené (position globale) et skinné (déformation locale par les bones) : le tween déplace l'ensemble, les bones déforment localement. Vérifier l'ordre d'application (tween d'abord, puis skinning local).
+- [x] **E2E** — repro_e2e_bones_bezier.mjs : tracer une courbe Bézier à 3 points avec poignées, poser un squelette 2 bones, déplacer le bone enfant, vérifier que les poignées cIn/cOut suivent (pas juste les ancres), en édition ET en lecture ET en export HTML.
+
+---
+
 *Règles : développement ADDITIF par défaut · AVANT chaque commit+push : synchroniser Animate_JS_PureVanilla (build:vanilla → cp bundle → cp style.css/README/docs/index.html) · builds dans l'ordre (vanilla → main) · déploiement production = JAMAIS par l'assistant (c'est l'utilisateur qui le fait) · push git = origin (GitHub) sur demande explicite · APK régénéré seulement sur demande explicite.*
