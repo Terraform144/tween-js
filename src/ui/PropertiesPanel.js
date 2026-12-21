@@ -692,6 +692,50 @@ export function mountPropertiesPanel(container, state) {
           shCb.addEventListener('change', () => mutateSelectedElement((e) => (e.smoothHandles = shCb.checked)));
           shRow.append(shLabel, shCb);
           body.appendChild(shRow);
+
+          // Poids par point éditables (uniquement pour path/line avec points)
+          if ((el.shapeType === 'path' || el.shapeType === 'line') && el.points && el.points.length > 0 && el.skeletonId) {
+            const skelBones = kf.elements.filter((e) => e.kind === 'bone' && e.skeletonId === el.skeletonId);
+            if (skelBones.length > 0) {
+              const pwTitle = document.createElement('div');
+              pwTitle.className = 'prop-section-title';
+              pwTitle.textContent = 'Poids par point';
+              body.appendChild(pwTitle);
+              for (let pi = 0; pi < el.points.length; pi++) {
+                const row = document.createElement('div');
+                row.className = 'prop-row';
+                const lbl = document.createElement('label');
+                lbl.textContent = `Point ${pi}`;
+                row.appendChild(lbl);
+                for (const b of skelBones) {
+                  const slider = document.createElement('input');
+                  slider.type = 'range';
+                  slider.min = '0'; slider.max = '100'; slider.style.width = '60px';
+                  const cur = el.pointWeights?.find((pw) => pw.pointIndex === pi && pw.boneId === b.id);
+                  slider.value = cur ? Math.round(cur.weight * 100) : '';
+                  slider.title = `Poids bone ${b.id}`;
+                  slider.addEventListener('change', () => {
+                    const w = Number(slider.value) / 100;
+                    mutateSelectedElement((e) => {
+                      if (!e.pointWeights) e.pointWeights = [];
+                      const ex = e.pointWeights.find((pw) => pw.pointIndex === pi && pw.boneId === b.id);
+                      if (ex) ex.weight = w; else e.pointWeights.push({ pointIndex: pi, boneId: b.id, weight: w });
+                    });
+                  });
+                  row.appendChild(slider);
+                }
+                const resetBtn = document.createElement('button');
+                resetBtn.textContent = '↺';
+                resetBtn.title = 'Poids auto';
+                resetBtn.style.cssText = 'padding:0 4px;font-size:11px;';
+                resetBtn.addEventListener('click', () => mutateSelectedElement((e) => {
+                  if (e.pointWeights) e.pointWeights = e.pointWeights.filter((pw) => pw.pointIndex !== pi);
+                }));
+                row.appendChild(resetBtn);
+                body.appendChild(row);
+              }
+            }
+          }
         }
       }
     } else if (el.kind === 'instance') {

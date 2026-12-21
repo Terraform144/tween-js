@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe, enforceHandleSymmetry } from '../core/model.js';
+import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe, enforceHandleSymmetry, getPointWeightOverride } from '../core/model.js';
 import { onionFrames, tintElementForOnion } from '../core/onionSkin.js';
 import { computeMaskOwner, computeMaskChain, hasMasks } from '../core/mask.js';
 import { elementLocalBoxKonva, gradientPoint } from '../core/gradient.js';
@@ -668,7 +668,8 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
           // Calculer les poids pour chaque point en considérant les bones du squelette
           for (let i = 0; i < deformedEl.points.length; i++) {
             const point = deformedEl.points[i];
-            const weights = calculateBoneWeightsForPoint(point, bonesToUse);
+            // Poids overridés manuellement par point (panneau Propriétés) prioritaires
+            const weights = getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(point, bonesToUse);
             if (weights.length > 0) {
               // Appliquer la transformation
               const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);

@@ -437,6 +437,33 @@ export function calculateBoneWeightsForPoint(point, bones) {
   return weights;
 }
 
+// Poids overridés par point : el.pointWeights = [{pointIndex, boneId, weight}].
+// Retourne les poids effectifs pour un point : override si présent, sinon null
+// (laisser l'appelant calculer les poids automatiques).
+export function getPointWeightOverride(el, pointIndex) {
+  if (!el.pointWeights) return null;
+  const entries = el.pointWeights.filter((pw) => pw.pointIndex === pointIndex);
+  if (entries.length === 0) return null;
+  // Normaliser pour que la somme = 1
+  const total = entries.reduce((s, e) => s + e.weight, 0);
+  if (total <= 0) return null;
+  return entries.map((e) => ({ boneId: e.boneId, weight: e.weight / total }));
+}
+
+// Poser/mettre à jour le poids d'un point pour un bone (0..1, normalisé au set)
+export function setPointWeight(el, pointIndex, boneId, weight) {
+  if (!el.pointWeights) el.pointWeights = [];
+  const existing = el.pointWeights.find((pw) => pw.pointIndex === pointIndex && pw.boneId === boneId);
+  if (existing) existing.weight = weight;
+  else el.pointWeights.push({ pointIndex, boneId, weight });
+}
+
+// Supprimer tous les overrides d'un point (retour au poids auto)
+export function clearPointWeights(el, pointIndex) {
+  if (!el.pointWeights) return;
+  el.pointWeights = el.pointWeights.filter((pw) => pw.pointIndex !== pointIndex);
+}
+
 // Applique la transformation des bones à un point avec des poids
 export function applyBoneTransformToPoint(point, bones, weights) {
   if (weights.length === 0) return { x: point.x, y: point.y };
