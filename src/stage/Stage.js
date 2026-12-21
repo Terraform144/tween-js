@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe, enforceHandleSymmetry, getPointWeightOverride } from '../core/model.js';
+import { getContextLayers, getContextFrameCount, insertKeyframe, createShape, createInstance, createPathPoint, createBone, getChildBones, getAllChildBones, solveIK, calculateBoneWeightsForPoint, applyBoneTransformToPoint, nextSkeletonId, getSkeletonBones, cloneElement, getActiveKeyframe, enforceHandleSymmetry, getPointWeightOverride, smoothWeightsAlongCurve } from '../core/model.js';
 import { onionFrames, tintElementForOnion } from '../core/onionSkin.js';
 import { computeMaskOwner, computeMaskChain, hasMasks } from '../core/mask.js';
 import { elementLocalBoxKonva, gradientPoint } from '../core/gradient.js';
@@ -665,11 +665,16 @@ export function createStage({ container, state, onSelectionChange = () => {} }) 
         }
         
         if (bonesToUse.length > 0) {
-          // Calculer les poids pour chaque point en considérant les bones du squelette
+          // Calculer les poids pour chaque point (override manuel prioritaire)
+          const allWeights = [];
+          for (let i = 0; i < deformedEl.points.length; i++) {
+            allWeights.push(getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(deformedEl.points[i], bonesToUse));
+          }
+          // Lissage du poids le long de la courbe (évite les cassures visuelles)
+          const smoothed = deformedEl.smoothWeights === false ? allWeights : smoothWeightsAlongCurve(allWeights);
           for (let i = 0; i < deformedEl.points.length; i++) {
             const point = deformedEl.points[i];
-            // Poids overridés manuellement par point (panneau Propriétés) prioritaires
-            const weights = getPointWeightOverride(deformedEl, i) || calculateBoneWeightsForPoint(point, bonesToUse);
+            const weights = smoothed[i];
             if (weights.length > 0) {
               // Appliquer la transformation
               const deformed = applyBoneTransformToPoint(point, bonesToUse, weights);

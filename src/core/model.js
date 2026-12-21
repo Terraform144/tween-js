@@ -450,6 +450,37 @@ export function getPointWeightOverride(el, pointIndex) {
   return entries.map((e) => ({ boneId: e.boneId, weight: e.weight / total }));
 }
 
+// Lisse les poids le long de la courbe : pour chaque bone, chaque point prend
+// 0.25*w[i-1] + 0.5*w[i] + 0.25*w[i+1] (bords : 0.5*w[i] + 0.5*voisin), puis
+// renormalise par point. Évite les cassures visuelles là où le poids change
+// brutalement entre deux ancres. weightsPerPoint = [[{boneId,weight},...], ...]
+export function smoothWeightsAlongCurve(weightsPerPoint) {
+  const n = weightsPerPoint.length;
+  if (n < 3) return weightsPerPoint;
+  const boneIds = [...new Set(weightsPerPoint.flat().map((w) => w.boneId))];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const prev = weightsPerPoint[Math.max(0, i - 1)];
+    const next = weightsPerPoint[Math.min(n - 1, i + 1)];
+    const cur = weightsPerPoint[i];
+    // Bords : 0.5*w[i] + 0.5*voisin ; milieu : 0.25/0.5/0.25 (somme = 1)
+    const wPrev = i === 0 ? 0 : 0.25, wCur = 0.5, wNext = i === n - 1 ? 0 : 0.25;
+    const wEdge = i === 0 || i === n - 1 ? 0.5 : 0; // le voisin de bord prend 0.5
+    const entry = {};
+    for (const bid of boneIds) {
+      const g = (arr) => (arr.find((w) => w.boneId === bid) || { weight: 0 }).weight;
+      let v = wPrev * g(prev) + wCur * g(cur) + wNext * g(next);
+      if (i === 0) v = 0.5 * g(cur) + 0.5 * g(next);
+      if (i === n - 1) v = 0.5 * g(prev) + 0.5 * g(cur);
+      entry[bid] = v;
+    }
+    let total = Object.values(entry).reduce((s, v) => s + v, 0);
+    if (total <= 0) { out.push(cur); continue; }
+    out.push(Object.entries(entry).map(([boneId, weight]) => ({ boneId, weight: weight / total })));
+  }
+  return out;
+}
+
 // Poser/mettre à jour le poids d'un point pour un bone (0..1, normalisé au set)
 export function setPointWeight(el, pointIndex, boneId, weight) {
   if (!el.pointWeights) el.pointWeights = [];
