@@ -6,6 +6,7 @@ d'animation vectorielle image par image inspiré d'Adobe Animate.
 ## Sommaire
 
 - [README.md](README.md) — ce fichier, vue d'ensemble
+- [CAPTAIN_SYNTHESE_GUIDELINE.md](CAPTAIN_SYNTHESE_GUIDELINE.md) — synthèse à jour + guideline de développement (notes personnelles du Captain)
 - [architecture.md](architecture.md) — architecture générale, flux de données
 - [data-model.md](data-model.md) — modèle de document (doc/layer/keyframe/éléments)
 - [stage-rendering.md](stage-rendering.md) — scène Konva, outils de dessin, résolution d'image
